@@ -53,6 +53,11 @@ end
 
 local function move(self, by)
   local c = self.cache
+  if c.targets then
+    c.choice = math.max(1, math.min(#c.targets, c.choice + by))
+    return
+  end
+  c.notice = nil
   c.cursor = math.max(1, math.min(#rows(self), (c.cursor or 1) + by))
 end
 
@@ -73,8 +78,78 @@ local function range(c)
   return math.min(a, c.cursor), math.max(a, c.cursor)
 end
 
+local terminal = "com.superlogical.terminal"
+
+local function receiver(id)
+  local status = rex.block.call(terminal, "program_status", { block_id = id })
+  if not status or #status.records ~= 1 then return end
+  local record = status.records[1]
+  if record.app == "review-probe" then return record end
+end
+
+local function comment(self)
+  local c = self.cache
+  if c.targets or not c.cursor then return end
+  local first, last = range(c)
+  local from, to = first, last
+  if c.rows ~= "source" then
+    from, to = c.locations[first], c.locations[last]
+    if not from or not to or to - from ~= last - first then
+      c.notice = "Select consecutive numbered lines"
+      return
+    end
+  end
+  local note = self:input { title = "Comment" }
+  if not note or not note:match("%S") then return end
+  self.state.draft = string.format("%s:%d-%d\n%s\n%s", file, from, to,
+    table.concat(c.source, "\n", from, to), note)
+  c.notice = "Draft saved • s choose receiver"
+end
+
+local function choose(self)
+  local c = self.cache
+  if not self.state.draft then c.notice = "Use c to comment first"; return end
+  local targets = {}
+  for _, b in ipairs(rex.session.list_blocks{}.blocks) do
+    if b.creator_name == terminal then
+      local record = receiver(b.block_id)
+      if record then
+        targets[#targets + 1] = { id = b.block_id, label = b.label, status = record.state }
+      end
+    end
+  end
+  if #targets == 0 then c.notice = "No test receivers"; return end
+  c.targets, c.choice = targets, 1
+end
+
+local function deliver(self)
+  local c = self.cache
+  if not c.targets then return end
+  local target = c.targets[c.choice]
+  c.targets = nil
+  local record = receiver(target.id)
+  if not record or record.state ~= "idle" then
+    c.notice = "Receiver unavailable or busy • draft kept"
+    return
+  end
+  local result, err = rex.block.call(terminal, "input", {
+    block_id = target.id, parts = { { paste = self.state.draft } },
+  })
+  if not result then c.notice = tostring(err); return end
+  c.notice = "Pasted into " .. target.label
+  self.state.draft = nil
+end
+
 local function draw(self, frame)
   local c = self.cache
+  if c.targets then
+    frame:print(1, 1, accent("Test receivers • j/k select • Enter paste • Esc cancel"))
+    for i, target in ipairs(c.targets) do
+      local label = target.label .. " / " .. target.status
+      frame:print(1, i + 2, i == c.choice and selected("> " .. label) or "  " .. label)
+    end
+    return
+  end
   local list = rows(self)
   local cursor = c.cursor or 1
   frame:print(1, 1, accent(string.format("%s  /  %s   %d of %d", file, c.rows or "diff", cursor, #list)))
@@ -93,7 +168,7 @@ local function draw(self, frame)
     elseif row:match("^@@") then label = accent(label) end
     frame:print(1, i - top + 2, label)
   end
-  frame:print(1, frame.height, c.notice or (c.diff and "j/k move   v range   f file/diff   r refresh   q quit" or "Press r to load the diff"))
+  frame:print(1, frame.height, c.notice or (c.diff and "j/k move  v range  f file  c comment  s send  r refresh  q quit" or "Press r to load the diff"))
 end
 
 rex.block_type {
@@ -114,6 +189,10 @@ rex.block_type {
   },
   keys = {
     r = refresh,
+    c = comment,
+    s = choose,
+    enter = deliver,
+    escape = function(self) self.cache.targets = nil end,
     j = function(self) move(self, 1) end,
     k = function(self) move(self, -1) end,
     v = function(self)
