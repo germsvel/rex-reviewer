@@ -61,5 +61,35 @@ dev split -s reviewer-sandbox -b SHELL_ID --split below --label Alpha --shell=no
 Verified the above with CLI key events and receiver captures. The input call
 uses one `parts = { { paste = text } }` and no Enter. Success means Rex accepted
 the input, not that an agent processed it. App labels are self-reported. Before
-supporting actual agents, require bracketed paste, verify process identity and
+supporting actual agents, keep the bracketed-paste check, verify identity and
 address the race between checking the recipient and writing to its terminal.
+
+## D. Refresh, status and persistence
+
+- Pressing `r` also starts a block timer. `self:every(1, fn)` polls
+  `rex.fs.stat(path).mtime` in seconds. After a real edit, the open source
+  view updated from 233 to 246 lines without a reload. This watches one file,
+  not the Git index, refs or tree. Editing the plugin source changes the
+  *displayed diff*; reloading the config changes *running code*.
+- With a draft, press `w` in Alpha, edit reviewer.lua, then press `i` in Alpha.
+  Open the picker again. We observed `terminal.program_status_changed` in
+  `rex.on` with the block ID and record, then saw “file changed” from comparing
+  an in-memory snapshot at working with the file at idle. No writes to Git.
+  This isn't a reliable last-turn boundary. Events can follow the first edit,
+  a blocked agent can resume mid-turn, and concurrent writers share the file.
+  Test Pi's actual lifecycle hooks before treating this as a review scope.
+- A saved comment survived config reload and was delivered intact. To check
+  restart behavior, we started a **third** local socket with a new state
+  directory, made a draft, stopped only that server, and started it again
+  with the same paths. The restored block retained its ID and draft in
+  `self.state`, but the diff in `self.cache` was empty until refreshed. We
+  stopped and discarded that test instance. This doesn't prove persistence
+  after intentionally closing the block. Assume draft snippets are stored on disk.
+
+## Decision
+
+Keep Lua for the next slice. Git, rendering, block-local input, timers and
+status observation all worked without an extra service. Reconsider a helper
+after measuring large patches, syntax highlighting and worktree snapshots.
+The highest-risk integration is still identifying a safe destination and an
+accurate turn boundary with real agents, not rendering the diff.

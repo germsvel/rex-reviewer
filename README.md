@@ -4,6 +4,9 @@ A native Lua block for Rex. This sandbox reviews `reviewer.lua` against the
 first prototype (`346fa89`), so even a clean checkout has a real diff to read.
 It's a platform experiment, not yet a general-purpose Git viewer.
 
+Press `c` on numbered lines to draft a comment and `s` to choose a disposable
+receiver. See [experiments A–D](EXPERIMENTS.md) for setup, results and limits.
+
 ## Run a separate development server
 
 Tested with Rex Server and CLI `1.1.0-preview.4` (API 69), Rex for Mac `1.0.2`.
@@ -68,7 +71,7 @@ dev capture -s reviewer-sandbox -b REVIEW_ID --format=vt
   creator is `dev.rexreviewer` and the flavor suffix is `review`.
 - `frame:print` takes a one-based column, row and text. A style from
   `rex.tui.style` is callable. `keys` callbacks update `self.state`; Rex redraws
-  the block. State survived a plugin reload, not tested across server restarts.
+  the block. Draft state survived both a plugin reload and a server restart.
 - A new block can initially report an empty frame. Wait for the client to size
   it. A client's desired size can override a manual `resize` call.
 - Reload starts plugins asynchronously. A successful reload doesn't mean the
