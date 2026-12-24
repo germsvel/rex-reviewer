@@ -1,8 +1,8 @@
 # rex-reviewer
 
-An experiment in building a native code review block for Rex. The first probe
-renders a greeting, a selection counter and keyboard hints. It doesn't read a
-repository or send feedback yet.
+A native Lua block for Rex. This sandbox reviews `reviewer.lua` against the
+first prototype (`346fa89`), so even a clean checkout has a real diff to read.
+It's a platform experiment, not yet a general-purpose Git viewer.
 
 ## Run a separate development server
 
@@ -41,12 +41,12 @@ dev block new dev.rexreviewer.review -s reviewer-sandbox -b SHELL_ID
 
 ## Smoke test
 
-1. Focus the reviewer. `j` increments the selection; `k` decrements it down to 1.
-2. Resize the pane. The counter stays vertically centered and the hints stay on
-   the last row. Under 24 columns or 3 rows, only `#N` remains.
-3. Set the counter to 2, edit the greeting in `reviewer.lua`, then run
-   `dev config reload`. Check `dev server status` and verify that the same
-   block shows the new greeting and still reads 2.
+1. Press `r` to load the diff. Use `j/k` to move and `v` to start or clear a
+   line range. Try a click or a drag in the text area.
+2. Press `f` on a numbered row to see the same line in the file. Unnumbered
+   rows (including deletions) open at the top. Press `f` again to return.
+3. Run `dev config reload` after editing the plugin. Check `dev server status`
+   and press `r` again. The file contents live in transient `self.cache`.
 4. `q` closes only the reviewer. Repeat `dev block new` to reopen it.
 
 To inspect the UI without typing into the shell, substitute the **reviewer** ID:
