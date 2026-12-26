@@ -1,6 +1,6 @@
 local terminal = "com.superlogical.terminal"
 
-local function open(ctx)
+local function open(ctx, agents)
   local args = { block_id = ctx.block_id }
   local process = rex.block.call(terminal, "process", args)
   local cwd = process and process.foreground and process.foreground.cwd
@@ -18,7 +18,7 @@ local function open(ctx)
     layout = rex.layout.block {
       flavor = "dev.rexreviewer.changes",
       label = "Review",
-      options = { root = root },
+      options = { root = root, agents = agents },
     },
   }
   assert(split, tostring(failure))
@@ -27,7 +27,10 @@ end
 
 local function setup(options)
   rex.plugin { name = "dev.rexreviewer", module = "rex_reviewer.block" }
-  rex.action { name = "review_changes", title = "Review Uncommitted Changes", run = open }
+  rex.action {
+    name = "review_changes", title = "Review Uncommitted Changes",
+    run = function(ctx) return open(ctx, options and options.agents) end,
+  }
   if options and options.key then rex.bind(options.key, "review_changes") end
 end
 

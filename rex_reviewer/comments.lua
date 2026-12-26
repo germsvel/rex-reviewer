@@ -42,6 +42,17 @@ function comments.format(drafts)
   return table.concat(items, "\n\n")
 end
 
+-- Keep each note readable, but quote the diff so physical newlines cannot
+-- become Return keys if the receiving terminal leaves bracketed paste mode.
+function comments.batch(drafts)
+  local items = {}
+  for i, draft in ipairs(drafts) do
+    items[i] = string.format("%d) %s — %s (diff: %s)", i, comments.location(draft),
+      draft.note, rex.json.encode(draft.snippet))
+  end
+  return "Review feedback: " .. table.concat(items, "  "):gsub("%c", " ")
+end
+
 -- Mark only the original starting line, not unrelated text at that number.
 function comments.markers(drafts, path)
   local marks = {}

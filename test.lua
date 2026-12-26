@@ -35,6 +35,72 @@ local function review()
   return by_path
 end
 
+-- The fake terminal never calls Rex input. Only the worktrees and drafts are real.
+local function test_delivery(block)
+  local agents = require "rex_reviewer.agents"
+  local delivery = require "rex_reviewer.delivery"
+  local drafts = require "rex_reviewer.drafts"
+  local c = block.cache
+  local proc = { name = "node", script = "/bin/pi", pid = 42, cwd = root }
+  local record = { app = "pi", owner = { name = "node", pid = 42 }, state = "done", updated_at = "before" }
+  local terminal = "com.superlogical.terminal"
+  local panes = {
+    { block_id = "agent", creator_name = terminal, placement = "placed" },
+    { block_id = "remote", creator_name = terminal, placement = "placed", host = "remote" },
+  }
+  local bracketed, acknowledged, writes = true, false, 0
+  local function call(creator, method, args)
+    assert(creator == terminal and args.block_id == "agent")
+    if method == "program_status" then return { records = { record } } end
+    if method == "process" then return { foreground = proc } end
+    if method == "modes" then return { modes = { { name = "bracketed_paste", set = bracketed } } } end
+    writes = writes + 1
+    assert(method == "input" and #args.parts == 1)
+    local part = args.parts[1]
+    assert(not part.text and not part.key and not part.paste:find("%c"))
+    assert(part.paste:find("Keep it.", 1, true) and part.paste:find("Why?", 1, true))
+    assert(part.paste:find("-removed\\n+added", 1, true))
+    if acknowledged then return { bytes_written = #part.paste + 12 } end
+  end
+  local function list() return agents.list(c.store.path, nil, panes, call) end
+  proc.cwd = root .. "/linked"
+  assert(#list() == 0)
+  proc.cwd = root
+  proc.script = "/bin/server.js"
+  assert(#list() == 0)
+  proc.script = "/bin/pi"
+  local targets = list()
+  assert(#targets == 1)
+  function block:redraw() end
+  local function attempt(count, expected_writes)
+    c.picker = { targets = targets, index = 1 }
+    delivery.confirm(block, call)
+    assert(writes == expected_writes and not c.picker and not c.sending)
+    assert(#drafts.load(root).items == count and #c.store.items == count)
+  end
+  local other = drafts.load(root)
+  drafts.save(other, { other.items[1] })
+  c.picker = { targets = targets, index = 1 }
+  delivery.confirm(block, call)
+  assert(writes == 0 and #drafts.load(root).items == 1)
+  drafts.save(other, c.store.items)
+  c.store = drafts.load(root)
+  record.state = "blocked"
+  attempt(2, 0)
+  record.state = "done"
+  proc.pid, record.owner.pid = 43, 43
+  attempt(2, 0)
+  proc.pid, record.owner.pid = 42, 42
+  proc.cwd = root .. "/linked"
+  attempt(2, 0)
+  proc.cwd, bracketed = root, false
+  attempt(2, 0)
+  bracketed = true
+  attempt(2, 1) -- no receipt, no automatic retry
+  acknowledged = true
+  attempt(0, 2)
+end
+
 local function test_comments(files)
   local comments = require "rex_reviewer.comments"
   local drafts = require "rex_reviewer.drafts"
@@ -80,6 +146,7 @@ local function test_comments(files)
   feedback.delete(block)
   feedback.cancel(block)
   assert(c.pending and #drafts.load(root).items == 2)
+  local batch = c.store.items
   feedback.delete(block)
   feedback.delete(block)
   assert(#drafts.load(root).items == 1 and c.store.items[1].path == "deleted.ex")
@@ -90,6 +157,8 @@ local function test_comments(files)
   feedback.delete(block)
   feedback.delete(block)
   assert(#drafts.load(root).items == 0)
+  drafts.save(c.store, batch)
+  test_delivery(block)
   write(".git/rex-reviewer.json", "invalid")
   assert(not pcall(drafts.load, root))
   assert(rex.fs.read(c.store.path) == "invalid")

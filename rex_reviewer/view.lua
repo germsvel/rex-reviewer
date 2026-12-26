@@ -93,14 +93,28 @@ local function pending(c, frame)
       frame:print(2, y, muted(clean(line)))
     end
   end
-  local help = "j/k move  e edit  dd delete  y copy  Y copy all  Esc back"
-  if w < 60 then help = "e edit  dd delete  y/Y copy  Esc back" end
+  local help = "s send  j/k move  e edit  dd delete  y copy  Y copy all  Esc back"
+  if w < 68 then help = "s send  e edit  dd delete  y/Y copy  Esc back" end
   frame:print(1, h, accent(" " .. clean(c.notice or help)))
+end
+
+local function picker(c, frame)
+  local targets, index = c.picker.targets, c.picker.index
+  frame:print(1, 1, accent(" Paste feedback · " .. #c.store.items .. " pending · no submission"))
+  local top = first(index, #targets, frame.height - 2)
+  for i = top, math.min(#targets, top + frame.height - 3) do
+    local target = targets[i]
+    local label = string.format("%s %s · %s · %s · %s", i == index and ">" or " ",
+      target.block_id:sub(-6), target.state, target.app, clean(target.label))
+    frame:print(1, i - top + 2, (i == index and active or muted)(label))
+  end
+  frame:print(1, frame.height, accent(" Enter paste  Esc cancel  j/k choose  r refresh"))
 end
 
 function view.draw(c, frame)
   local w, h = frame.width, frame.height
   if w < 18 or h < 4 then frame:print(1, 1, "Enlarge reviewer"); return end
+  if c.picker then return picker(c, frame) end
   if c.pending then return pending(c, frame) end
   local drafts = c.store and c.store.items or {}
   local files, rows = c.files or {}, c.rows or {}
@@ -142,7 +156,7 @@ function view.draw(c, frame)
   local help = browsing and "j/k files  Enter diff" or "j/k lines  v range  c comment  Tab files"
   if w < 86 then help = browsing and "Enter diff" or "v range  c comment" end
   if c.anchor then help = "VISUAL  c comment  Esc cancel" end
-  help = "p pending (" .. #drafts .. ")  " .. help .. "  r refresh  q quit"
+  help = "p pending (" .. #drafts .. ")  s send  " .. help .. "  r refresh  q quit"
   frame:print(1, h, accent(" " .. clean(c.notice or help)))
 end
 

@@ -307,3 +307,23 @@ bad patterns without crashing, and reject unsupported regex grammars.
   regex assignments; original Lite has pattern-only alternatives. Named
   sublanguages need a syntax.get resolver; this test uses direct grammar
   tables. No native regex engine, editor process or external parser was used.
+
+## K. Worktree-scoped delivery (Slice 3)
+
+Repeat C's receiver setup with the `dev.lua` server and `-c "$PWD/experiments"`
+for both splits. Only this config opts into `review-probe`, matched by the
+absolute `receiver.py` script path. Add two comments, open `p`, then `s`.
+The ordinary shell was absent and both nested-directory receivers appeared.
+Switching Alpha to blocked with `b` after opening the picker kept both drafts
+and wrote nothing. Choosing Beta sent one numbered batch and no extra key.
+After `i` in Alpha, Esc canceled another selection without writing; reopening
+the picker and choosing Alpha succeeded. Both successful writes cleared the
+pending list. No actual coding agent received input during these checks.
+
+`program_status.records[].owner` supplies PID and name; compare both with
+`process.foreground`, not just the reported app. Pi reports `done` after a
+successful turn as well as `idle` when resting. Rex API 69 has no conditional
+write tied to a process or mode. `terminal.input` falls back to carriage
+returns for newlines without bracketed paste, so use one physical line.
+Observed `bytes_written` equals the payload's UTF-8 byte length plus 12 for
+the two paste markers. This is a queue receipt, not an agent acknowledgment.

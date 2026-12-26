@@ -6,8 +6,8 @@ the working tree (staged and unstaged edits together) and includes non-ignored
 untracked files. Renames appear as a deletion and an addition. Before the first
 commit, the comparison starts from an empty tree.
 
-Collect comments across files and copy them with their original diff snippets.
-[Sending feedback directly to an agent](docs/sequences/rex-reviewer.md) is next.
+Collect comments across files and paste them into a chosen agent without
+submitting. See the [release sequence](docs/sequences/rex-reviewer.md).
 
 | Key | Action |
 | --- | --- |
@@ -20,6 +20,8 @@ Collect comments across files and copy them with their original diff snippets.
 | `p` | Open or close pending comments across files |
 | `j` / `k`, `e`, `dd` in pending | Choose, edit, or delete a comment (Esc cancels deletion) |
 | `y` / `Y` in pending | Copy one comment / all comments via Rex |
+| `s` | Choose an agent for all pending comments |
+| `j` / `k`, Enter in the picker | Choose and paste without submitting; Esc cancels |
 | Esc | Clear the selection or leave pending comments |
 | `r` | Refresh changes and drafts manually |
 | `q` | Close just this reviewer |
@@ -43,6 +45,29 @@ separate for linked worktrees. Saving uses `mktemp` and an atomic rename.
 Closing the pane or switching branches keeps drafts; removing the worktree's
 Git metadata removes them. Views don't sync live. Reopen pending comments or
 press `r` to reload another view's edits.
+
+## Sending feedback
+
+Press `s` in the diff or pending list. Check the pane label, short block ID
+and status, then press Enter to paste. **Enter in the picker does not submit
+the agent's prompt.** Review the text in the agent pane and submit it yourself.
+Use `r` in the picker to refresh the list.
+
+The picker looks for local terminals in this Rex session and Git worktree.
+It requires a single Rex program-status record whose owner matches the
+foreground process. It recognizes matching Pi, Claude, Codex, Gemini and
+OpenCode names or scripts, not arbitrary shells or servers. Agents without
+status reporting or identifiable launchers may not appear. Names are not
+authentication: use this only with trusted local panes.
+
+Delivery rechecks the process, status and worktree, and requires `idle` or
+`done` with bracketed paste enabled. Rex cannot check those conditions and
+write atomically. The batch uses one line with quoted diff snippets and
+escaped line breaks, so a mode switch cannot turn newlines into Return.
+The pending list clears only after Rex acknowledges the bracketed write.
+That confirms queuing, not that the agent read it. If the result is uncertain,
+check the destination before retrying. `p` then `Y` copies the multiline
+version for manual use.
 
 ## Run a separate development server
 
@@ -77,7 +102,8 @@ Alternatively, run `dev do -s reviewer-sandbox review_changes` with the shell
 focused. A clean checkout shows **No uncommitted changes**.
 
 Run `dev do -s reviewer-sandbox ./test.lua` from the checkout to exercise Git,
-patch parsing, highlighting and comments in temporary worktrees. The test removes
+patch parsing, highlighting, comments and simulated delivery in temporary
+worktrees. No agent receives input from the test. The test removes
 its fixture after running. For module-only edits, restart the plugin:
 
 ```sh

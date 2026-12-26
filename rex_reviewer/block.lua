@@ -2,6 +2,7 @@ local git = require "rex_reviewer.git"
 local patch = require "rex_reviewer.patch"
 local view = require "rex_reviewer.view"
 local feedback = require "rex_reviewer.feedback"
+local delivery = require "rex_reviewer.delivery"
 
 local function load_file(self)
   local c = self.cache
@@ -28,7 +29,8 @@ end
 
 local function refresh(self)
   local c = self.cache
-  if c.refreshing then return end
+  if c.picker then return delivery.choose(self) end
+  if c.refreshing or c.sending then return end
   c.refreshing = true
   feedback.reset(c)
   feedback.reload(self)
@@ -55,6 +57,11 @@ end
 local function move(self, delta)
   local c = self.cache
   feedback.reset(c)
+  if c.picker then
+    local picker = c.picker
+    picker.index = math.max(1, math.min(#picker.targets, picker.index + delta))
+    return
+  end
   if c.pending then
     c.choice = math.max(1, math.min(#c.store.items, c.choice + delta))
     return
@@ -73,6 +80,7 @@ end
 
 local function switch(self)
   local c = self.cache
+  if c.picker or c.sending then return end
   if c.pending then return feedback.pending(self) end
   feedback.cancel(self)
   if c.files and #c.files > 0 then c.focus = c.focus == "files" and "diff" or "files" end
@@ -81,28 +89,46 @@ end
 local function scroll(self, delta)
   local c = self.cache
   feedback.reset(c)
-  if not c.pending and c.focus == "diff" then c.offset = math.max(0, c.offset + delta) end
+  if not c.picker and not c.pending and c.focus == "diff" then c.offset = math.max(0, c.offset + delta) end
+end
+
+local function enter(self)
+  if self.cache.picker then return delivery.confirm(self, rex.block.call) end
+  switch(self)
+end
+
+local function cancel(self)
+  if self.cache.picker then self.cache.picker = nil; return end
+  feedback.cancel(self)
+end
+
+local function review_only(action)
+  return function(self)
+    if not self.cache.picker and not self.cache.sending then action(self) end
+  end
 end
 
 rex.block_type {
   name = "dev.rexreviewer.changes",
   title = "Uncommitted Changes",
   methods = {
-    select_range = { title = "Select Range", keys = "v", run = feedback.select },
-    comment = { title = "Comment on Code", keys = "c", run = feedback.add },
-    pending = { title = "Pending Comments", keys = "p", run = feedback.pending },
-    edit_comment = { title = "Edit Comment", keys = "e", run = feedback.edit },
-    delete_comment = { title = "Delete Comment", keys = "d", run = feedback.delete },
-    copy_comment = { title = "Copy Comment", keys = "y", run = function(self) feedback.copy(self, false) end },
-    copy_comments = { title = "Copy All Comments", keys = "shift+y", run = function(self) feedback.copy(self, true) end },
-    cancel = { title = "Cancel Selection or Return", keys = "escape", run = feedback.cancel },
+    send = { title = "Choose Agent for Feedback", keys = "s", run = delivery.choose },
+    enter = { title = "Switch View or Paste to Agent", keys = "enter", run = enter },
+    select_range = { title = "Select Range", keys = "v", run = review_only(feedback.select) },
+    comment = { title = "Comment on Code", keys = "c", run = review_only(feedback.add) },
+    pending = { title = "Pending Comments", keys = "p", run = review_only(feedback.pending) },
+    edit_comment = { title = "Edit Comment", keys = "e", run = review_only(feedback.edit) },
+    delete_comment = { title = "Delete Comment", keys = "d", run = review_only(feedback.delete) },
+    copy_comment = { title = "Copy Comment", keys = "y", run = review_only(function(self) feedback.copy(self, false) end) },
+    copy_comments = { title = "Copy All Comments", keys = "shift+y", run = review_only(function(self) feedback.copy(self, true) end) },
+    cancel = { title = "Cancel Selection or Return", keys = "escape", run = cancel },
     down = { title = "Move Down", keys = { "j", "down" }, repeats = true, run = function(self) move(self, 1) end },
     up = { title = "Move Up", keys = { "k", "up" }, repeats = true, run = function(self) move(self, -1) end },
     page_down = { title = "Page Down", keys = "pagedown", run = function(self) move(self, self.cache.page) end },
     page_up = { title = "Page Up", keys = "pageup", run = function(self) move(self, -self.cache.page) end },
     left = { title = "Scroll Left", keys = { "h", "left" }, run = function(self) scroll(self, -8) end },
     right = { title = "Scroll Right", keys = { "l", "right" }, run = function(self) scroll(self, 8) end },
-    switch = { title = "Switch Files / Diff", keys = { "tab", "enter" }, run = switch },
+    switch = { title = "Switch Files / Diff", keys = "tab", run = switch },
     refresh = { title = "Refresh Changes", keys = "r", run = refresh },
     close = { title = "Close Reviewer", keys = "q", run = function(self) self:close() end },
   },
