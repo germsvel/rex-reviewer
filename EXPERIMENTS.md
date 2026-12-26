@@ -168,3 +168,54 @@ before shipping. Avoid refocusing if the user has gone elsewhere.
   rejected arguments on this build. Use typed method args and block call.
 - After changing the method schema, a pre-existing block still advertised
   old methods after reload. Recreate the probe block before testing new APIs.
+
+## H. Pure Lua highlighting
+
+**Feasible without an external highlighter.** On Rex 1.1.0-preview.4, requiring
+`vim`, `lpeg`, `treesitter`, `syntax` and `regex` failed in the block runtime.
+Neovim's [Tree-sitter Lua API](https://neovim.io/doc/user/treesitter.html)
+depends on the editor and language parsers. The original Lite editor's
+[Lua tokenizer](https://github.com/rxi/lite/blob/master/data/core/tokenizer.lua)
+is a more portable precedent. [Lite XL's tokenizer](https://github.com/lite-xl/lite-xl/blob/master/data/core/tokenizer.lua)
+also uses editor-specific Unicode, regex and timing APIs. No upstream
+tokenizer or grammar is vendored in this experiment.
+
+[lexer.lua](experiments/syntax/lexer.lua) uses Lua patterns and carries lexical
+state across lines. [view.lua](experiments/syntax/view.lua) prepares spans
+before drawing and combines foreground and patch background in one Rex style.
+Scan the old and new sources independently before mapping hunks: the same
+Elixir keyword can be inside a heredoc on one side and code on the other.
+Cache source spans separately from the diff so toggling the view can reuse them.
+
+### Repeat the probe
+
+From the checkout (use a fresh socket and state directory):
+
+```sh
+mkdir -p .rex-state
+socket="unix://$PWD/.rex-state/syntax.sock"
+syn() { rex -S "$socket" --autostart=false "$@"; }
+rex -S "$socket" server start --state-dir "$PWD/.rex-state/syntax" --config "$PWD/experiments/syntax/init.lua"
+syn server status
+syn new syntax-test
+syn block ls -s syntax-test
+# Replace SHELL_ID and VIEW_ID with IDs from the listing and creation result.
+syn block new dev.syntaxprobe.diff -s syntax-test -b SHELL_ID
+syn block call -s syntax-test -b VIEW_ID resize '{"columns":78,"rows":12}'
+syn capture -s syntax-test -b VIEW_ID --format=vt
+syn block call -s syntax-test -b VIEW_ID check '{"copies":40}'
+syn server stop
+```
+
+Observed ten sample rows (Elixir, HEEx, Lua and TypeScript), seven foreground
+colors and two backgrounds in VT capture. The check reassembled each line of
+`reviewer.lua` exactly. One callback scanned 40 copies (10,040 lines, 47,160
+spans). This measures neither frame rate nor syntax accuracy on a large project.
+
+This is a fixture, not the main diff viewer. The grammars are deliberately
+partial: e.g. no general sigils, interpolated strings, TS regex disambiguation
+or full HEEx nesting. The probe skips lines over 4 KiB; skipped delimiters can
+invalidate later highlighting. Before shipping, test real repositories,
+including Unicode, horizontal clipping, multiline edits and very long lines.
+Prefer bounded scans with cached line states and plain text for unsupported
+languages over doing work proportional to file size on every redraw.
