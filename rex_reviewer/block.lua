@@ -153,6 +153,7 @@ local methods = {
     args = { path = "string", line = "number", end_line = "number?", explanation = "string?" },
     run = navigation.show,
   },
+  source = { title = "Toggle Patch / Full Source", keys = "f", run = review_only(review.toggle) },
   dismiss = { title = "Dismiss Agent Highlight", keys = "x", run = review_only(navigation.dismiss) },
   back = { title = "Back to Previous Location", keys = "ctrl+o", run = review_only(navigation.back) },
   commits = { title = "Review Commits", keys = "m", run = review_only(open_history) },

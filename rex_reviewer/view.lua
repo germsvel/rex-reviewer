@@ -44,8 +44,8 @@ local function highlight(frame, row, x, y, offset, query)
 end
 
 local function draw_line(frame, row, x, y, offset, focused, selected, marks, pointed, query)
-  local number = row.new or row.old
-  local marked = number and marks[number .. ":" .. row.mark .. row.text]
+  local marked = (row.new and marks[row.new .. ":+" .. row.text])
+    or (row.old and marks[row.old .. ":-" .. row.text])
   local gutter = string.format("%s%4s%5s%s", focused and ">" or " ", row.old or "", row.new or "", marked and "*" or " ")
   local paint = (focused or selected) and active or (pointed and inactive or (marked and accent or muted))
   frame:print(x, y, paint(gutter))
@@ -163,9 +163,16 @@ local function source_view(c, frame, drafts)
   c.code_width = frame.width - 13
   local range = tostring(source.line)
   if source.end_line ~= source.line then range = range .. "-" .. source.end_line end
-  local title = " Worktree · " .. clean(source.path) .. ":" .. range
+  local origin = source.origin
+  local label = "Worktree"
+  if origin then
+    label = origin.revision or (origin.blob and c.base:sub(1, 8)) or label
+    if origin.side == "old" then label = label .. " · old" end
+    range = tostring(source.cursor)
+  end
+  local title = " " .. label .. " · " .. clean(source.path) .. ":" .. range
   frame:print(1, 1, accent(rex.text.truncate_left(title, frame.width)))
-  local marks = comments.markers(drafts, source.path, nil, c.stale)
+  local marks = comments.markers(drafts, source.path, origin and origin.revision, c.stale, c.base)
   local height = frame.height - 2
   if source.explanation then
     local lines = rex.text.wrap("Agent: " .. clean(source.explanation), frame.width - 3)
@@ -183,6 +190,7 @@ local function source_view(c, frame, drafts)
     draw_line(frame, source.rows[i], 1, i - top + 2, source.offset, i == source.cursor, selected, marks, pointed, source.query)
   end
   local help = source.highlight and "Ctrl+O back  x dismiss" or "Ctrl+O back"
+  if origin then help = "f patch  Ctrl+O back" end
   help = help .. "  j/k move  v range  c comment  p pending  r refresh"
   if source.anchor then help = "VISUAL  y yank  c comment  Esc cancel" end
   frame:print(1, frame.height, footer(c, help))
@@ -234,21 +242,21 @@ function view.draw(c, frame)
       frame:print(x, 3, muted(" " .. clean(c.message)))
     else
       local top = first(c.cursor, #rows, h - 2)
-      local marks = comments.markers(drafts, current.path, revision, c.stale)
+      local marks = comments.markers(drafts, current.path, revision, c.stale, c.base)
       for i = top, math.min(#rows, top + h - 3) do
         local selected = c.anchor and i >= math.min(c.anchor, c.cursor) and i <= math.max(c.anchor, c.cursor)
         draw_line(frame, rows[i], x, i - top + 2, c.offset, not browsing and i == c.cursor, selected, marks, nil, c.query)
       end
     end
   end
-  local help = browsing and "Enter diff" or "v range  c comment"
+  local help = browsing and "Enter diff" or "f source  v range  c comment"
   local scopes = "m commits  " .. (revision and "u local  b branch" or (c.against and "u local" or "b branch"))
   if c.anchor then
     help = "VISUAL  y yank  c comment  Esc cancel"
   elseif w < 62 then
     help = help .. "  " .. scopes .. "  p pending"
   else
-    if w >= 112 then help = browsing and "j/k files  Enter diff" or "j/k lines  v range  c comment  Tab files" end
+    if w >= 112 then help = browsing and "j/k files  Enter diff" or "f source  v range  c comment  Tab files" end
     local actions = "p pending (" .. #drafts .. ")  s send"
     help = scopes .. "  B base  " .. actions .. "  " .. help
     if #help + 12 < w then help = help .. "  r refresh" end

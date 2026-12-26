@@ -410,3 +410,15 @@ Searching the file list for `motion`, opening that diff, and searching
 for `change` gave independent results. `n` and `N` moved between matching
 lines. `v 2j y` called the copy action for three lines. Tests check the
 payload; this headless server cannot verify the Mac clipboard.
+
+## P. Full source from a patch
+
+In the isolated Rex block, `f` on an addition opened the worktree at line
+156. Moving up and toggling back landed on patch line 155. Jumping to the
+start of the file instead landed at the first visible context line with a
+notice. A deletion opened the base blob at old line 17.
+
+The historical fixture holds three different versions of one line. Toggling
+from the deletion and addition showed the first and second versions. An
+agent jump showed the live third version; going back restored the second.
+Keep the blob ID in jump history, not a copy of the entire file.

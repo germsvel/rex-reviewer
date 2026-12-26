@@ -171,6 +171,14 @@ function git.patch(root, base, file, previous)
   return text, run(root, { "cat-file", "blob", file.blob })
 end
 
+-- Only the reviewer supplies blob IDs, taken from the pinned raw diff.
+function git.blob(root, id)
+  assert(tonumber(run(root, { "cat-file", "-s", id })) <= max_bytes, "File exceeds 1 MiB")
+  local text = run(root, { "cat-file", "blob", id })
+  assert(not text:find("%z"), "Binary file")
+  return text
+end
+
 -- An agent may point outside the current diff, but not outside the worktree
 -- or into ignored files. Resolve symlinks before asking Git about the path.
 function git.source(root, path)

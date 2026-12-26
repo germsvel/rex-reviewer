@@ -192,6 +192,17 @@ local function test_comments(files)
   assert(rex.fs.read(c.store.path) == "invalid")
 end
 
+local function source_block(dir, files, index, base, scope)
+  local file = files[index]
+  local c = { focus = "diff", files = files, index = index, base = base, scope = scope,
+    rows = file.rows or patch.parse(git.patch(dir, base, file)), cursor = 2, offset = 0 }
+  local block = { cache = c, options = { root = dir } }
+  function block:redraw() end
+  function block:after(_, run) run() end
+  function block:input() return "Check context" end
+  return block
+end
+
 local function test_history(dir)
   local history = git.history(dir)
   assert(#history == 2 and history[1].subject == "Feature")
@@ -203,6 +214,29 @@ local function test_history(dir)
   local diff, original = git.patch(dir, changes.base, changes.files[1])
   assert(original == "return 1\n" and diff:find("+return 2", 1, true))
   assert(not diff:find("return 3", 1, true))
+
+  local navigation = require "rex_reviewer.navigation"
+  local review = require "rex_reviewer.review"
+  local feedback = require "rex_reviewer.feedback"
+  local block = source_block(dir, changes.files, 1, changes.base, single)
+  local c = block.cache
+  review.toggle(block)
+  assert(c.source.rows[1].text == "return 1" and c.source.rows[1].old == 1)
+  local old = feedback.selection(c)
+  assert(old.old == 1 and not old.new and old.revision == single.label)
+  review.toggle(block)
+  assert(not c.source and c.cursor == 2)
+  c.cursor = 3
+  review.toggle(block)
+  navigation.refresh(block, true)
+  assert(c.source.rows[1].text == "return 2" and c.source.rows[1].new == 1)
+  assert(feedback.selection(c).revision == single.label)
+  navigation.show(block, { path = "code.lua", line = 1 })
+  assert(c.source.rows[1].text == "return 3" and not feedback.selection(c).revision)
+  navigation.back(block)
+  assert(c.source.rows[1].text == "return 2" and feedback.selection(c).revision == single.label)
+  review.toggle(block)
+  assert(not c.source and c.cursor == 3)
 
   local initial = git.changes(dir, git.selection(history, 2, 2))
   assert(#initial.files == 1 and initial.files[1].status == "A")
@@ -230,6 +264,56 @@ local function test_history(dir)
   assert(#merged == 4 and merged[2].subject == "Later")
   local merge = git.changes(dir, git.selection(merged, 1, 1))
   assert(#merge.files == 1 and merge.files[1].path == "upstream")
+end
+
+local function test_full_source(files)
+  local navigation = require "rex_reviewer.navigation"
+  local review = require "rex_reviewer.review"
+  local feedback = require "rex_reviewer.feedback"
+  local drafts = require "rex_reviewer.drafts"
+  local comments = require "rex_reviewer.comments"
+  local base = git.changes(root).base
+  local block = source_block(root, { files["sample.lua"], files["deleted.ex"] }, 1, base)
+  local c = block.cache
+  local added
+  for i, row in ipairs(c.rows) do if row.text == "added" then added = i end end
+  c.cursor, c.offset = added, 8
+  review.toggle(block)
+  assert(c.source.cursor == 7 and c.source.offset == 8 and #c.source.rows == 19)
+  assert(c.source.rows[7].tokens[1] == "comment")
+  feedback.add(block)
+  local marks = comments.markers(c.store.items, "sample.lua")
+  assert(marks["7:+added"]) -- a source comment also marks the patch
+  c.source.cursor = 1
+  feedback.select(block)
+  c.source.cursor = 2
+  feedback.add(block)
+  local item = drafts.load(root).items[2]
+  assert(item.new == 1 and item.new_end == 2 and item.snippet == " --[[\n 1" and not item.old)
+  assert(c.stale_count == 0)
+  review.toggle(block)
+  assert(not c.source and c.rows[c.cursor].new == 4 and c.notice:find("nearest"))
+  review.toggle(block)
+  c.source.cursor = 8
+  review.toggle(block)
+  assert(c.rows[c.cursor].new == 8)
+
+  c.cursor = added - 1
+  review.toggle(block)
+  assert(c.source.rows[7].text == "removed" and c.source.rows[7].mark == "-")
+  c.source.cursor = 1
+  feedback.add(block)
+  local context = drafts.load(root).items[3]
+  assert(context.old == 1 and not context.new and context.base == base and context.snippet == " --[[")
+  navigation.back(block)
+  assert(c.cursor == added - 1 and not c.source)
+
+  c.index, c.rows, c.cursor = 2, files["deleted.ex"].rows, 2
+  review.toggle(block)
+  assert(c.source.rows[1].old == 1 and feedback.selection(c).snippet == "-def gone(), do: :ok")
+  review.toggle(block)
+  assert(c.cursor == 2 and not c.source)
+  drafts.save(c.store, {})
 end
 
 local function test_navigation()
@@ -410,6 +494,16 @@ local function test_refresh()
   review.poll(block)
   assert(c.rows == rows and not c.stale[draft])
 
+  review.toggle(block)
+  write("refresh/b.lua", "-- heading\n" .. body)
+  review.poll(block)
+  assert(c.source.cursor == 4)
+  review.toggle(block)
+  assert(c.rows[c.cursor].new == 4 and c.rows[c.cursor].text == "return a + b")
+  write("refresh/b.lua", body)
+  review.poll(block)
+  rows = c.rows
+
   write("refresh/a.lua", "-- new file\n")
   write("refresh/b.lua", "-- inserted\n" .. body)
   feedback.select(block)
@@ -494,6 +588,7 @@ local function test()
   assert(found.removed.tokens[1] == "comment" and found.added.tokens[1] == "comment")
   assert(found["local two = 2"].new == 19 and found["local two = 2"].tokens[1] == "keyword")
   test_navigation()
+  test_full_source(files)
   test_comments(files)
   test_branch()
   test_refresh()

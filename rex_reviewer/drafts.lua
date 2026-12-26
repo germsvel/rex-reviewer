@@ -20,7 +20,10 @@ local function decode(raw)
     assert(type(item.snippet) == "string" and item.snippet:match("^[ +%-]"))
     if item.old then assert(valid_range(item.old, item.old_end)) end
     if item.new then assert(valid_range(item.new, item.new_end)) end
-    if item.snippet:sub(1, 1) == "-" then assert(item.old) else assert(item.new) end
+    local mark = item.snippet:sub(1, 1)
+    if mark == "-" then assert(item.old)
+    elseif mark == "+" then assert(item.new)
+    else assert(item.new or item.old) end
   end
   return items
 end

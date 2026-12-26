@@ -102,10 +102,12 @@ function feedback.selection(c)
   local path = page.path or c.files[c.index].path
   local draft, err = comments.capture(path, page.rows, page.anchor or page.cursor, page.cursor)
   if not draft then c.notice = err; return end
-  if not c.source then
+  if c.source then
+    draft.revision = c.source.origin and c.source.origin.revision
+  else
     draft.revision = c.scope and c.scope.label
-    if draft.old and not draft.revision then draft.base = c.base end
   end
+  if draft.old and not draft.revision then draft.base = c.base end
   return draft
 end
 

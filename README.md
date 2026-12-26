@@ -24,6 +24,7 @@ submitting. See the [release sequence](docs/sequences/rex-reviewer.md).
 | `b` | Review the whole branch; press again to return to local edits |
 | `m` | Browse commits; Enter reviews one, `v` starts an inclusive range |
 | `Shift+B` | Set the base branch; submit an empty field for automatic detection |
+| `f` | Toggle between a numbered patch line and full source |
 | `v` | Start or clear a line selection in the diff; extend with `j` / `k` |
 | `c` | Comment on the current line or selection; Enter saves, Esc cancels |
 | `p` | Open or close pending comments across files |
@@ -79,6 +80,19 @@ Press `r` in the picker for new commits. In the diff, `r` keeps the selected
 commits fixed. Historical comments include their revision labels in pending
 feedback, copied text and agent pastes.
 
+## Full source
+
+Press `f` on a numbered line to read beyond the hunk. Added and context
+lines open the worktree, or the selected commit's version for historical
+reviews. Deleted lines open the original version, even for a deleted file.
+The header identifies the version. Search, yank, and comment on any line
+or range, including unchanged code outside the patch.
+
+Press `f` again to follow the cursor back to the patch. If Git omitted that
+line, the reviewer picks the nearest visible line on the same side. Use
+`Ctrl+O` to return to your original position instead. An existing visual
+selection in the patch is preserved on either return.
+
 ## Show code from an agent
 
 With a reviewer open, target its block ID explicitly. For example, from
@@ -114,7 +128,7 @@ while you're selecting text, answering a prompt or choosing an agent.
 
 ## Pending comments
 
-Select numbered lines within one hunk. A `*` in the gutter marks a comment's
+In a diff, select numbered lines within one hunk. A `*` in the gutter marks a comment's
 first line. Deletions use old line numbers; replacements include both sides.
 Comments keep the original snippet and location even if the diff changes.
 They are not automatically relocated. If the original lines no longer match,

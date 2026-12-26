@@ -101,6 +101,33 @@ function review.load(self, scope, automatic)
   self:redraw()
 end
 
+-- A toggle follows the reader. Back instead restores the original diff cursor.
+function review.toggle(self)
+  local c = self.cache
+  if c.pending or c.refreshing then return end
+  local source = c.source
+  if not source then return navigation.full(self) end
+  navigation.back(self)
+  if not source.origin or c.anchor then return end
+
+  -- Live source can move while the underlying patch is suspended.
+  if source.origin.changed then review.load(self, c.scope, true) end
+  local file = c.files[c.index]
+  if not file or file.path ~= source.path then return end
+  local side = source.origin.side
+  local nearest, gap
+  for i, row in ipairs(c.rows) do
+    if row[side] then
+      local distance = math.abs(row[side] - source.cursor)
+      if not gap or distance < gap then nearest, gap = i, distance end
+    end
+  end
+  if nearest then
+    c.cursor, c.offset = nearest, source.offset
+    if gap > 0 then c.notice = "Outside the patch · nearest visible line" end
+  end
+end
+
 function review.poll(self)
   local c = self.cache
   if c.refreshing or paused(c) then return end
