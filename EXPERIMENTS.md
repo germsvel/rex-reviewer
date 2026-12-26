@@ -219,3 +219,46 @@ invalidate later highlighting. Before shipping, test real repositories,
 including Unicode, horizontal clipping, multiline edits and very long lines.
 Prefer bounded scans with cached line states and plain text for unsupported
 languages over doing work proportional to file size on every redraw.
+
+## I. Rex's viewer versus Lite
+
+On Rex 1.1.0-preview.4 (API 69), `com.superlogical.viewer.file` showed
+`reviewer.lua` with styled chrome and line numbers but uncolored source in
+VT capture. Its `show_view` method lists image, table, json, archive, folder,
+text, hex and info. It offers scrolling, wrapping, navigation and reloading,
+but we found no method to return syntax tokens or highlight arbitrary source.
+`rex.tui.style`, `frame:print` and `rex.text.width` can handle the display.
+Use the native viewer for previews, not as a dependency for line annotations.
+
+[The Lite probe](experiments/lite/view.lua) runs the original tokenizer with
+an eight-line replacement for the editor's syntax registry. No command,
+native library or separate Lua installation is needed for highlighting.
+The bundled upstream code is MIT licensed, with notices in each vendor directory:
+
+- [rxi/lite at 38bd9b3](https://github.com/rxi/lite/tree/38bd9b3326c02e43f244623f97a622b11f074415/data):
+  `core/tokenizer.lua` and the seven `plugins/language_*.lua` definitions
+  (Lua, C, CSS, JavaScript, Markdown, Python, XML) under `vendor/lite/`.
+- [lite-xl/lite-xl-plugins at 91854e4](https://github.com/lite-xl/lite-xl-plugins/tree/91854e472ed6d7a4ff2f636599d8327a32419857/plugins):
+  `language_elixir.lua` (Elixir and templates) and `language_ts.lua` under
+  `vendor/xl/`. The separate rxi/lite-plugins repository had no detectable
+  repository license, so we didn't copy from it.
+
+To reproduce section H with this probe, substitute `experiments/lite/init.lua`
+and `dev.liteprobe.diff`. Use a fresh socket/state directory and server.
+Additionally run `syn block call -s syntax-test -b VIEW_ID inspect_tokens`.
+If you change only a required Lua module, check the plugin PID: config reload
+alone didn't pick up a dependency edit until we changed the entry file.
+
+Results: 14 rendered sample rows across 10 language modes, eight foreground
+colors, two diff backgrounds. Token text round-tripped on all samples and
+251 lines of reviewer.lua. The 40-copy check completed in one callback with
+10,040 lines and 80,360 spans, not a frame-rate or memory benchmark.
+
+Limits: the stock HEEx definition classified `{greet(@user.name)}` as plain
+text. Our adapter passed that standalone expression back through Elixir and
+verified the call and assign. This doesn't handle full HEEx, multiline
+expressions or embedded ~H sigils. The original tokenizer doesn't split
+Lite XL's multi-capture TypeScript declarations, so we use the first style.
+Not every Lite XL plugin is compatible. Load only audited, bundled definitions
+(they are executable Lua), cache tokenization outside draw, and bound work on
+long lines before using this on arbitrary diffs. No production integration yet.
