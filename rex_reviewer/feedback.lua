@@ -68,7 +68,7 @@ local function prompt(self, draft, editing)
   else
     items[#items + 1] = draft
     c.choice = #items
-    save(c, items, "Comment saved · p pending")
+    save(c, items, "Saved · p pending · dd to delete there")
   end
 end
 
@@ -100,7 +100,10 @@ end
 function feedback.delete(self)
   local c = self.cache
   local item = chosen(c)
-  if not item then return end
+  if not item then
+    if not c.pending then c.notice = "Press p, then dd on a pending comment" end
+    return
+  end
   if c.deleting ~= item then
     c.deleting, c.notice = item, "d again to delete · Esc cancel"
     return

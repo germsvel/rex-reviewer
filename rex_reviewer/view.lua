@@ -94,7 +94,7 @@ local function pending(c, frame)
     end
   end
   local help = "s send  j/k move  e edit  dd delete  y copy  Y copy all  Esc back"
-  if w < 68 then help = "s send  e edit  dd delete  y/Y copy  Esc back" end
+  if w < 68 then help = "dd delete  e edit  y/Y copy  s send  Esc back" end
   frame:print(1, h, accent(" " .. clean(c.notice or help)))
 end
 
