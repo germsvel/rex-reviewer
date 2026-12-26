@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sequencing: Rex Reviewer</title>
+<style>
+:root{color-scheme:light dark;font:17px/1.5 system-ui}
+body{max-width:70rem;margin:auto;padding:2rem 5vw}
+h1,h2,h3{line-height:1.2}h2{margin-top:2.5rem}
+article{border-left:3px solid #36a49b;padding:0 1em;margin:1.5em 0}
+p{max-width:72ch;margin:.3rem 0}h3{margin:0}
+small{opacity:.8}figure{overflow:auto;margin:1em 0}
+.mermaid{min-width:950px;background:white;color:black;padding:1rem}
+</style>
+<h1>Sequencing: Rex Reviewer</h1>
+<p>Numbers give shipping order. Arrows show dependencies, not every step in the sequence.</p>
+<figure><pre class="mermaid">flowchart LR
+  S1["1. Review uncommitted changes"]
+  S2["2. Comment on code"]
+  S3["3. Send feedback"]
+  S4["4. Review the branch"]
+  S5["5. Review the last turn"]
+  S6["6. Show code from an agent"]
+  S7["7. Explain code in context"]
+  S8["8. Ask about a selection"]
+  S9["9. Refresh automatically"]
+  S10["10. Navigate like Vim"]
+  S11["11. Explore the full source"]
+  S12["12. Resume a review"]
+  S13["13. Edit and return"]
+  S14["14. Find files and code"]
+  S15["15. Review commits"]
+  S16["16. Review what changed since"]
+  S1 --> S2
+  S2 --> S3
+  S1 --> S4
+  S3 --> S5
+  S1 --> S6
+  S6 --> S7
+  S3 --> S8
+  S6 --> S8
+  S2 --> S9
+  S2 --> S10
+  S6 --> S11
+  S10 --> S11
+  S9 --> S12
+  S11 --> S13
+  S11 --> S14
+  S4 --> S15
+  S9 --> S16
+  S12 --> S16</pre></figure>
+<h2>Milestone 1 — Review and send feedback</h2>
+<article><h3>Slice 1 — Review uncommitted changes</h3><p>Open a focused reviewer from the invoking terminal, browse changed files on the left, and read unified, syntax-highlighted diffs with basic navigation and manual refresh.</p><small>Builds on: nothing — ships first</small></article>
+<article><h3>Slice 2 — Comment on code</h3><p>Select lines or ranges across files and add, edit, delete, or copy pending comments.</p><small>Builds on: Slice 1</small></article>
+<article><h3>Slice 3 — Send feedback</h3><p>Choose an agent working in the same worktree and paste the batch without submitting it, retaining drafts if delivery fails.</p><small>Builds on: Slice 2</small></article>
+<article><h3>Slice 4 — Review the branch</h3><p>Switch between uncommitted and branch changes with automatic base detection and a manual override.</p><small>Builds on: Slice 1</small></article>
+<article><h3>Slice 5 — Review the last turn</h3><p>Choose an agent and inspect worktree changes since its latest turn began without requiring a commit or continuous UI refresh.</p><small>Builds on: Slice 3</small></article>
+<h2>Milestone 2 — Native agent collaboration</h2>
+<article><h3>Slice 6 — Show code from an agent</h3><p>Let an agent open a file at a specific line range without stealing focus, with history to return to the previous location.</p><small>Builds on: Slice 1</small></article>
+<article><h3>Slice 7 — Explain code in context</h3><p>Let an agent highlight code and attach a temporary explanation distinct from pending review comments.</p><small>Builds on: Slice 6</small></article>
+<article><h3>Slice 8 — Ask about a selection</h3><p>Use an optional shortcut to submit a question about selected code and focus the agent without sending pending comments.</p><small>Builds on: Slice 3, Slice 6</small></article>
+<h2>Milestone 3 — Make daily reviews comfortable</h2>
+<article><h3>Slice 9 — Refresh automatically</h3><p>Follow edits while keeping the reader’s place and marking comments stale when the underlying code changes.</p><small>Builds on: Slice 2</small></article>
+<article><h3>Slice 10 — Navigate like Vim</h3><p>Add motions, numeric prefixes, local search, change navigation and yanking so reading stays keyboard-driven.</p><small>Builds on: Slice 2</small></article>
+<article><h3>Slice 11 — Explore the full source</h3><p>Toggle between patch and source at the same location, inspect surrounding code and comment on unchanged lines.</p><small>Builds on: Slice 6, Slice 10</small></article>
+<article><h3>Slice 12 — Resume a review</h3><p>Toggle the reviewer and restore worktree review state, including pending comments, after reopening.</p><small>Builds on: Slice 9</small></article>
+<article><h3>Slice 13 — Edit and return</h3><p>Open the configured editor at the current file and line, then return to the updated reviewer.</p><small>Builds on: Slice 11</small></article>
+<h2>Milestone 4 — Complete the review experience</h2>
+<article><h3>Slice 14 — Find files and code</h3><p>Browse files, fuzzy-find by name and search the worktree to investigate related code.</p><small>Builds on: Slice 11</small></article>
+<article><h3>Slice 15 — Review commits</h3><p>Select a commit or range and review its changes.</p><small>Builds on: Slice 4</small></article>
+<article><h3>Slice 16 — Review what changed since</h3><p>Mark files reviewed and inspect later changes separately from the full diff.</p><small>Builds on: Slice 9, Slice 12</small></article>
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+mermaid.initialize({startOnLoad:true,flowchart:{useMaxWidth:true}});
+</script>
+</html>
