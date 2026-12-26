@@ -6,6 +6,7 @@ local muted = style { fg = "#909ab9" }
 local header = style { fg = "#8aadf4", bold = true }
 local active = style { fg = "#ffffff", bg = "#394666", bold = true }
 local inactive = style { fg = "#cad3f5", bg = "#313849" }
+local match = style { fg = "#181926", bg = "#eed49f", bold = true }
 local plus = style { fg = "#a6da95" }
 local minus = style { fg = "#ed8796" }
 local status = { A = plus, ["?"] = plus, D = minus, M = header }
@@ -32,7 +33,17 @@ local function first(cursor, count, height)
   return math.max(1, math.min(count - height + 1, cursor - math.floor(height / 2)))
 end
 
-local function draw_line(frame, row, x, y, offset, focused, selected, marks, pointed)
+local function highlight(frame, row, x, y, offset, query)
+  if not query then return end
+  local start = row.text:find(query, 1, true)
+  if not start then return end
+  local column = rex.text.width(clean(row.text:sub(1, start - 1)))
+  if column < offset then return end
+  x = x + column - offset
+  if x <= frame.width then frame:print(x, y, match(rex.text.truncate(clean(query), frame.width - x + 1))) end
+end
+
+local function draw_line(frame, row, x, y, offset, focused, selected, marks, pointed, query)
   local number = row.new or row.old
   local marked = number and marks[number .. ":" .. row.mark .. row.text]
   local gutter = string.format("%s%4s%5s%s", focused and ">" or " ", row.old or "", row.new or "", marked and "*" or " ")
@@ -41,6 +52,7 @@ local function draw_line(frame, row, x, y, offset, focused, selected, marks, poi
   x = x + #gutter
   if row.mark == "@" or row.mark == "\\" then
     frame:print(x, y, header(clean(row.text)))
+    if focused then highlight(frame, row, x, y, 0, query) end
     return
   end
   local colors = pointed and palette.pointed or palette[row.mark] or palette[" "]
@@ -49,6 +61,7 @@ local function draw_line(frame, row, x, y, offset, focused, selected, marks, poi
   end
   frame:print(x, y, (row.mark == "+" and plus or minus)(row.mark))
   x = x + 2
+  local origin, pan = x, offset
   local tokens = row.tokens or { "normal", row.text }
   for i = 1, #tokens, 2 do
     if x > frame.width then break end
@@ -63,10 +76,12 @@ local function draw_line(frame, row, x, y, offset, focused, selected, marks, poi
       offset = offset - width
     end
   end
+  if focused and query then highlight(frame, row, origin, y, pan, query) end
 end
 
 local function footer(c, help)
   local message = c.refresh_error or c.notice or help
+  if not c.notice and not c.refresh_error and not (c.source or c).anchor then message = "/ search  " .. message end
   if (c.stale_count or 0) > 0 then message = c.stale_count .. " stale [p]  " .. message end
   return accent(" " .. clean(message))
 end
@@ -145,6 +160,7 @@ end
 
 local function source_view(c, frame, drafts)
   local source = c.source
+  c.code_width = frame.width - 13
   local range = tostring(source.line)
   if source.end_line ~= source.line then range = range .. "-" .. source.end_line end
   local title = " Worktree · " .. clean(source.path) .. ":" .. range
@@ -164,11 +180,11 @@ local function source_view(c, frame, drafts)
   for i = top, math.min(#source.rows, top + height - 1) do
     local selected = source.anchor and i >= math.min(source.anchor, source.cursor) and i <= math.max(source.anchor, source.cursor)
     local pointed = source.highlight and i >= source.line and i <= source.end_line
-    draw_line(frame, source.rows[i], 1, i - top + 2, source.offset, i == source.cursor, selected, marks, pointed)
+    draw_line(frame, source.rows[i], 1, i - top + 2, source.offset, i == source.cursor, selected, marks, pointed, source.query)
   end
   local help = source.highlight and "Ctrl+O back  x dismiss" or "Ctrl+O back"
   help = help .. "  j/k move  v range  c comment  p pending  r refresh"
-  if source.anchor then help = "VISUAL  c comment  Esc cancel" end
+  if source.anchor then help = "VISUAL  y yank  c comment  Esc cancel" end
   frame:print(1, frame.height, footer(c, help))
 end
 
@@ -209,6 +225,7 @@ function view.draw(c, frame)
   end
   if sidebar < w then
     local x = sidebar + 1
+    c.code_width = w - sidebar - 13
     local current = files[c.index]
     local title = current and clean(current.path) or "Changes"
     if sidebar == 0 then title = scope .. " · " .. title end
@@ -220,14 +237,14 @@ function view.draw(c, frame)
       local marks = comments.markers(drafts, current.path, revision, c.stale)
       for i = top, math.min(#rows, top + h - 3) do
         local selected = c.anchor and i >= math.min(c.anchor, c.cursor) and i <= math.max(c.anchor, c.cursor)
-        draw_line(frame, rows[i], x, i - top + 2, c.offset, not browsing and i == c.cursor, selected, marks)
+        draw_line(frame, rows[i], x, i - top + 2, c.offset, not browsing and i == c.cursor, selected, marks, nil, c.query)
       end
     end
   end
   local help = browsing and "Enter diff" or "v range  c comment"
-  local scopes = "g commits  " .. (revision and "u local  b branch" or (c.against and "u local" or "b branch"))
+  local scopes = "m commits  " .. (revision and "u local  b branch" or (c.against and "u local" or "b branch"))
   if c.anchor then
-    help = "VISUAL  c comment  Esc cancel"
+    help = "VISUAL  y yank  c comment  Esc cancel"
   elseif w < 62 then
     help = help .. "  " .. scopes .. "  p pending"
   else

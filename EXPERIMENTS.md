@@ -397,3 +397,16 @@ A fixture exposed a Git edge case: after a staged deletion, recreating the
 file leaves Git reporting both a deletion and an untracked file. Checking
 the deletion patch alone misses the restoration. Check for the path on disk
 as well before treating a whole-file deletion as current.
+
+## O. Vim keys in a native block
+
+Rex accepted digits, brackets, slash, Shift+G, Shift+N and Ctrl+D/U as
+block method keys. On a private Unix socket, `gg 10j` moved ten rows from
+the first hunk header, `2]c` reached the second change and `[c` returned to
+the first. The commit picker now uses `m` rather than delaying every `g`
+while waiting to distinguish it from `gg`.
+
+Searching the file list for `motion`, opening that diff, and searching
+for `change` gave independent results. `n` and `N` moved between matching
+lines. `v 2j y` called the copy action for three lines. Tests check the
+payload; this headless server cannot verify the Mac clipboard.

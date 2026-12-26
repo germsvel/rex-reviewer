@@ -1,3 +1,4 @@
+local motion = require "rex_reviewer.motion"
 local git = require "rex_reviewer.git"
 local review = require "rex_reviewer.review"
 local view = require "rex_reviewer.view"
@@ -127,7 +128,7 @@ local function enter(self)
 end
 
 local function cancel(self)
-  if self.cache.history then self.cache.history = nil; return end
+  if self.cache.history then self.cache.history, self.cache.notice = nil, nil; return end
   if self.cache.picker then self.cache.picker = nil; return end
   local c = self.cache
   if c.source and not c.pending and not c.source.anchor then return navigation.back(self) end
@@ -135,50 +136,113 @@ local function cancel(self)
 end
 
 local function review_only(action)
-  return function(self)
-    if not self.cache.history and not self.cache.picker and not self.cache.sending then action(self) end
+  return function(self, count, prefix)
+    if not self.cache.history then action(self, count or 1, prefix) end
+  end
+end
+
+local function begin(self, count, prefix)
+  local c = self.cache
+  feedback.reset(c)
+  c.count, c.prefix = count, prefix
+  c.notice = (count and tostring(count) or "") .. (prefix or "") .. " …"
+end
+
+local methods = {
+  show = {
+    args = { path = "string", line = "number", end_line = "number?", explanation = "string?" },
+    run = navigation.show,
+  },
+  dismiss = { title = "Dismiss Agent Highlight", keys = "x", run = review_only(navigation.dismiss) },
+  back = { title = "Back to Previous Location", keys = "ctrl+o", run = review_only(navigation.back) },
+  commits = { title = "Review Commits", keys = "m", run = review_only(open_history) },
+  uncommitted = { title = "Review Uncommitted Changes", keys = "u", run = review_only(uncommitted) },
+  branch = { title = "Toggle Branch / Uncommitted", keys = "b", run = review_only(toggle_branch) },
+  base = { title = "Set Base Branch", keys = "shift+b", run = review_only(choose_base) },
+  send = { title = "Choose Agent for Feedback", keys = "s", run = review_only(delivery.choose) },
+  ask = { title = "Ask Agent About Selection", run = review_only(delivery.ask) },
+  enter = { title = "Switch View or Paste to Agent", keys = "enter", run = enter },
+  select_range = { title = "Select Range", keys = "v", run = select_range },
+  comment = { title = "Comment on Code", keys = "c", run = review_only(function(self, count, prefix)
+    if prefix == "]" or prefix == "[" then motion.change(self, prefix == "]" and 1 or -1, count)
+    else feedback.add(self) end
+  end) },
+  pending = { title = "Pending Comments", keys = "p", run = review_only(feedback.pending) },
+  edit_comment = { title = "Edit Comment", keys = "e", run = review_only(feedback.edit) },
+  delete_comment = { title = "Delete Comment", keys = "d", run = review_only(feedback.delete) },
+  copy_comment = { title = "Yank Code or Copy Comment", keys = "y", run = review_only(motion.yank) },
+  copy_comments = { title = "Copy All Comments", keys = "shift+y", run = review_only(function(self) feedback.copy(self, true) end) },
+  cancel = { title = "Cancel Selection or Return", keys = "escape", run = cancel },
+  down = { title = "Move Down", keys = { "j", "down" }, repeats = true, run = function(self, count) move(self, count or 1) end },
+  up = { title = "Move Up", keys = { "k", "up" }, repeats = true, run = function(self, count) move(self, -(count or 1)) end },
+  half_down = { title = "Half Page Down", keys = "ctrl+d", run = function(self, count)
+    move(self, count or math.ceil(self.cache.page / 2))
+  end },
+  half_up = { title = "Half Page Up", keys = "ctrl+u", run = function(self, count)
+    move(self, -(count or math.ceil(self.cache.page / 2)))
+  end },
+  top = { title = "First Row (gg)", keys = "g", run = function(self, count, prefix)
+    if prefix == "g" then motion.edge(self, false, count) else begin(self, count, "g") end
+  end },
+  bottom = { title = "Last Row", keys = "shift+g", run = function(self, count) motion.edge(self, true, count) end },
+  forward = { title = "Next Change (]c)", keys = "]", run = function(self, count) begin(self, count, "]") end },
+  backward = { title = "Previous Change ([c)", keys = "[", run = function(self, count) begin(self, count, "[") end },
+  search = { title = "Search Current View", keys = "/", run = function(self, count) motion.search(self, true, 1, count or 1) end },
+  next_match = { title = "Next Match", keys = "n", run = function(self, count) motion.search(self, false, 1, count or 1) end },
+  previous_match = { title = "Previous Match", keys = "shift+n", run = function(self, count) motion.search(self, false, -1, count or 1) end },
+  page_down = { title = "Page Down", keys = "pagedown", run = function(self) move(self, self.cache.page) end },
+  page_up = { title = "Page Up", keys = "pageup", run = function(self) move(self, -self.cache.page) end },
+  left = { title = "Scroll Left", keys = { "h", "left" }, run = function(self) scroll(self, -8) end },
+  right = { title = "Scroll Right", keys = { "l", "right" }, run = function(self) scroll(self, 8) end },
+  switch = { title = "Switch Files / Diff", keys = "tab", run = switch },
+  refresh = { title = "Refresh Changes", keys = "r", run = refresh },
+  close = { title = "Close Reviewer", keys = "q", run = function(self) self:close() end },
+}
+
+for digit = 0, 9 do
+  methods["digit_" .. digit] = {
+    title = "Count " .. digit, keys = tostring(digit),
+    run = function(self, count)
+      if digit == 0 and not count then return scroll(self, -math.huge) end
+      begin(self, math.min(99999, (count or 0) * 10 + digit))
+    end,
+  }
+end
+
+local picker_actions = {
+  up = true, down = true, page_up = true, page_down = true,
+  cancel = true, enter = true, refresh = true, close = true,
+}
+local completion = { g = "top", ["]"] = "comment", ["["] = "comment" }
+
+-- Consume a prefix exactly once, even if the next action opens another view.
+for name, method in pairs(methods) do
+  if method.keys or name == "ask" then
+    local run = method.run
+    method.run = function(self)
+      local c = self.cache
+      local count, prefix = c.count, c.prefix
+      c.count, c.prefix = nil, nil
+      if count or prefix then
+        c.notice = nil
+        if name == "cancel" then return end
+        if prefix and completion[prefix] ~= name then return end
+      end
+      if (c.picker or c.sending) and not picker_actions[name] then return end
+      run(self, count, prefix)
+    end
   end
 end
 
 rex.block_type {
   name = "dev.rexreviewer.changes",
   title = "Review Changes",
-  methods = {
-    show = {
-      args = { path = "string", line = "number", end_line = "number?", explanation = "string?" },
-      run = navigation.show,
-    },
-    dismiss = { title = "Dismiss Agent Highlight", keys = "x", run = review_only(navigation.dismiss) },
-    back = { title = "Back to Previous Location", keys = "ctrl+o", run = review_only(navigation.back) },
-    commits = { title = "Review Commits", keys = "g", run = review_only(open_history) },
-    uncommitted = { title = "Review Uncommitted Changes", keys = "u", run = review_only(uncommitted) },
-    branch = { title = "Toggle Branch / Uncommitted", keys = "b", run = review_only(toggle_branch) },
-    base = { title = "Set Base Branch", keys = "shift+b", run = review_only(choose_base) },
-    send = { title = "Choose Agent for Feedback", keys = "s", run = review_only(delivery.choose) },
-    ask = { title = "Ask Agent About Selection", run = review_only(delivery.ask) },
-    enter = { title = "Switch View or Paste to Agent", keys = "enter", run = enter },
-    select_range = { title = "Select Range", keys = "v", run = select_range },
-    comment = { title = "Comment on Code", keys = "c", run = review_only(feedback.add) },
-    pending = { title = "Pending Comments", keys = "p", run = review_only(feedback.pending) },
-    edit_comment = { title = "Edit Comment", keys = "e", run = review_only(feedback.edit) },
-    delete_comment = { title = "Delete Comment", keys = "d", run = review_only(feedback.delete) },
-    copy_comment = { title = "Copy Comment", keys = "y", run = review_only(function(self) feedback.copy(self, false) end) },
-    copy_comments = { title = "Copy All Comments", keys = "shift+y", run = review_only(function(self) feedback.copy(self, true) end) },
-    cancel = { title = "Cancel Selection or Return", keys = "escape", run = cancel },
-    down = { title = "Move Down", keys = { "j", "down" }, repeats = true, run = function(self) move(self, 1) end },
-    up = { title = "Move Up", keys = { "k", "up" }, repeats = true, run = function(self) move(self, -1) end },
-    page_down = { title = "Page Down", keys = "pagedown", run = function(self) move(self, self.cache.page) end },
-    page_up = { title = "Page Up", keys = "pageup", run = function(self) move(self, -self.cache.page) end },
-    left = { title = "Scroll Left", keys = { "h", "left" }, run = function(self) scroll(self, -8) end },
-    right = { title = "Scroll Right", keys = { "l", "right" }, run = function(self) scroll(self, 8) end },
-    switch = { title = "Switch Files / Diff", keys = "tab", run = switch },
-    refresh = { title = "Refresh Changes", keys = "r", run = refresh },
-    close = { title = "Close Reviewer", keys = "q", run = function(self) self:close() end },
-  },
+  methods = methods,
   draw = function(self, frame)
     local c = self.cache
     if not c.focus then
       c.focus, c.message = "files", "Loading…"
+      c.file_search, c.pending_search = {}, {}
       self:after(0, function(block) review.load(block, nil) end)
       self:every(2, review.poll)
     end

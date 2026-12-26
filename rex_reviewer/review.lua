@@ -16,6 +16,7 @@ end
 
 local function display(self, file, text, source, keep_position)
   local c = self.cache
+  if not keep_position then c.query = nil end
   if keep_position and text and c.patch == text then return end
   local rows = text and patch.parse(text) or {}
   if keep_position and #rows > 0 then
@@ -89,6 +90,7 @@ function review.load(self, scope, automatic)
   if c.against then c.override = scope.against end
   c.files, c.base, c.index = result.files, result.base, result.index or 1
   if #c.files == 0 then
+    c.query = nil
     c.rows, c.patch, c.cursor, c.offset, c.focus = {}, nil, 1, 0, "files"
     if c.against then c.message = "No branch changes"
     elseif scope then c.message = "No changes in selection"

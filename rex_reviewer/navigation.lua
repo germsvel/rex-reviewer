@@ -38,12 +38,13 @@ end
 
 function navigation.show(self, args)
   local c = self.cache
-  assert(not (c.pending or c.history or c.picker or c.sending or c.refreshing), "Reviewer is busy")
+  assert(not (c.pending or c.history or c.picker or c.sending or c.refreshing or c.prompting), "Reviewer is busy")
   local note = args.explanation
   if note ~= nil then
     assert(type(note) == "string" and note:match("%S") and #note <= 500, "Use a short explanation (1–500 bytes)")
   end
   local source = location(self.options.root, args)
+  c.prefix, c.count = nil, nil
   source.highlight, source.explanation = true, note
   c.jumps = c.jumps or {}
   local old = c.source
@@ -51,7 +52,7 @@ function navigation.show(self, args)
     if #c.jumps == 20 then table.remove(c.jumps, 1) end
     c.jumps[#c.jumps + 1] = {
       path = old.path, line = old.line, end_line = old.end_line,
-      cursor = old.cursor, offset = old.offset, anchor = old.anchor,
+      cursor = old.cursor, offset = old.offset, anchor = old.anchor, query = old.query,
     }
   end
   display(self, source)
@@ -62,7 +63,7 @@ local function restore(self, saved)
   local ok, source = pcall(location, self.options.root, saved)
   if not ok then return false, tostring(source) end
   source.cursor = math.min(saved.cursor, #source.rows)
-  source.offset = saved.offset
+  source.offset, source.query = saved.offset, saved.query
   if saved.anchor and saved.anchor <= #source.rows then source.anchor = saved.anchor end
   display(self, source)
   return true
@@ -101,7 +102,7 @@ function navigation.refresh(self, automatic)
     return
   end
   source.cursor = patch.relocate(old.rows, old.cursor, source.rows)
-  source.offset = old.offset
+  source.offset, source.query = old.offset, old.query
   display(self, source)
 end
 

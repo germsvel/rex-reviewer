@@ -14,10 +14,15 @@ submitting. See the [release sequence](docs/sequences/rex-reviewer.md).
 | `Ctrl+Shift+R` | Open from a local terminal (change `key` in `dev.lua`) |
 | `j` / `k`, arrows, Page Up / Down | Move through files or diff lines |
 | Enter or Tab | Switch between files and diff (one at a time below 62 columns) |
-| `h` / `l` or left / right | Pan long diff lines |
+| `h` / `l` or left / right | Pan long lines; `0` resets the pan |
+| `gg` / `G` | First / last row; `12G` jumps to the 12th displayed row |
+| `Ctrl+D` / `Ctrl+U` | Move half a page down / up |
+| `]c` / `[c` | Next / previous block of changed lines in the diff |
+| `/`, `n` / `N` | Search this view, then next / previous matching row |
+| `y` | Copy a code line or visual selection without diff markers |
 | `u` | Review uncommitted changes |
 | `b` | Review the whole branch; press again to return to local edits |
-| `g` | Browse commits; Enter reviews one, `v` starts an inclusive range |
+| `m` | Browse commits; Enter reviews one, `v` starts an inclusive range |
 | `Shift+B` | Set the base branch; submit an empty field for automatic detection |
 | `v` | Start or clear a line selection in the diff; extend with `j` / `k` |
 | `c` | Comment on the current line or selection; Enter saves, Esc cancels |
@@ -30,6 +35,14 @@ submitting. See the [release sequence](docs/sequences/rex-reviewer.md).
 | Esc | Clear the selection or leave pending comments |
 | `r` | Refresh now and reload saved comments |
 | `q` | Close just this reviewer |
+
+Counts work with motions and yank: `10j`, `2]c`, `3n`, `4y`. Esc cancels
+a partial command. Diff rows include hunk headers. Yank stays within one
+hunk and includes both removed and added lines if selected.
+
+Search is literal and case-sensitive. It wraps within the focused file list,
+diff, source file, pending comments or loaded commit history. It never searches
+other files' contents. Each view remembers its own query for `n` and `N`.
 
 The bundled [Lite XL tokenizer](rex_reviewer/vendor/xlcore/README.md) runs in
 Lua, with no external highlighter. Unknown languages and expensive lines fall
@@ -53,7 +66,7 @@ recompute the comparison.
 
 ## Commit review
 
-Press `g` for the current branch's first-parent history, newest first. Use
+Press `m` for the current branch's first-parent history, newest first. Use
 `j/k` or Page Up / Down, then Enter to review one commit. For a range, press
 `v` at one end, move to the other end, then press Enter. Esc cancels.
 

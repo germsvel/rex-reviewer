@@ -307,6 +307,82 @@ local function test_branch()
   test_history(dir)
 end
 
+local function test_motions()
+  local motion = require "rex_reviewer.motion"
+  local rows = patch.parse("@@ -1,3 +1,3 @@\n-old.foo\n+new.foo\n same\n-last\n+end.foo\n@@ -9 +9 @@\n-x\n+y\n")
+  local c = { focus = "diff", cursor = 1, rows = rows, file_search = {}, pending_search = {} }
+  local block = { cache = c }
+  function block:input() assert(c.prompting); return self.answer end
+  function block:copy(text) self.copied = text end
+
+  motion.change(block, 1, 2)
+  assert(c.cursor == 5) -- adjacent deletions and additions form one change
+  motion.change(block, 1, 1)
+  assert(c.cursor == 8)
+  motion.change(block, -1, 2)
+  assert(c.cursor == 2)
+  motion.edge(block, true)
+  assert(c.cursor == #rows)
+  motion.edge(block, false, 4)
+  assert(c.cursor == 4)
+  motion.edge(block, false)
+  assert(c.cursor == 1)
+
+  block.answer = ".foo"
+  motion.search(block, true, 1, 1)
+  assert(c.cursor == 2 and not c.prompting)
+  motion.search(block, false, -1, 1)
+  assert(c.cursor == 6)
+  motion.search(block, false, 1, 2)
+  assert(c.cursor == 3)
+  block.answer = nil
+  motion.search(block, true, 1, 1)
+  assert(c.cursor == 3 and c.query == ".foo")
+
+  c.source = { cursor = 1, rows = { { text = "same", new = 1 }, { text = "a.foo", new = 2 } } }
+  motion.search(block, false, 1, 1)
+  assert(c.source.cursor == 1 and c.notice:find("No search"))
+  block.answer = "old.foo"
+  motion.search(block, true, 1, 1)
+  assert(c.notice:find("Not found") and c.cursor == 3)
+  motion.yank(block, 2)
+  assert(block.copied == "same\na.foo")
+  c.source = nil
+  c.focus, c.files, c.index = "files", { { path = "only.lua" } }, 1
+  motion.search(block, true, 1, 1)
+  assert(c.notice:find("Not found") and c.file_search.query == "old.foo")
+  c.focus = "diff"
+  motion.search(block, false, 1, 1)
+  assert(c.cursor == 6 and c.query == ".foo")
+
+  c.anchor, c.cursor = 4, 2
+  motion.yank(block, 1)
+  assert(block.copied == "old.foo\nnew.foo\nsame" and not c.anchor)
+  c.anchor = 8
+  block.copied = nil
+  motion.yank(block, 1)
+  assert(not block.copied and c.anchor == 8) -- don't join separate hunks
+
+  c.pending, c.choice = true, 1
+  c.store = { items = {
+    { path = "a", new = 1, new_end = 1, snippet = "+one", note = "First" },
+    { path = "b", new = 2, new_end = 2, snippet = "+two", note = "Second" },
+  } }
+  block.answer = "Second"
+  motion.search(block, true, 1, 1)
+  motion.yank(block, 1)
+  assert(c.choice == 2 and block.copied:find("Second") and not block.copied:find("First"))
+  assert(c.anchor == 8 and c.cursor == 2)
+  c.pending = nil
+  c.history = { index = 1, entries = {
+    { id = "1234", date = "2026-01-01", subject = "Latest" },
+    { id = "4567", date = "2025-12-31", subject = "Earlier" },
+  } }
+  block.answer = "Earlier"
+  motion.search(block, true, 1, 1)
+  assert(c.history.index == 2 and c.query == ".foo")
+end
+
 local function test_refresh()
   local review = require "rex_reviewer.review"
   local feedback = require "rex_reviewer.feedback"
@@ -421,6 +497,7 @@ local function test()
   test_comments(files)
   test_branch()
   test_refresh()
+  test_motions()
 end
 
 local function cleanup(dir)
