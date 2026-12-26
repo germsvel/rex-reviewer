@@ -1,11 +1,28 @@
 # rex-reviewer
 
-A native Lua block for Rex. This sandbox reviews `reviewer.lua` against the
-first prototype (`346fa89`), so even a clean checkout has a real diff to read.
-It's a platform experiment, not yet a general-purpose Git viewer.
+Review the invoking terminal's Git worktree in a native Rex split. Browse files
+on the left and read unified diffs on the right. The reviewer compares HEAD to
+the working tree (staged and unstaged edits together) and includes non-ignored
+untracked files. Renames appear as a deletion and an addition. Before the first
+commit, the comparison starts from an empty tree.
 
-Press `c` on numbered lines to draft a comment and `s` to choose a disposable
-receiver. See [experiments A–D](EXPERIMENTS.md) for setup, results and limits.
+This is the first [release slice](docs/sequences/rex-reviewer.md). Commenting
+and sending feedback are not part of the reviewer yet.
+
+| Key | Action |
+| --- | --- |
+| `Ctrl+Shift+R` | Open from a local terminal (change `key` in `dev.lua`) |
+| `j` / `k`, arrows, Page Up / Down | Move through files or diff lines |
+| Enter or Tab | Switch between files and diff (one at a time below 62 columns) |
+| `h` / `l` or left / right | Pan long diff lines |
+| `r` | Refresh manually |
+| `q` | Close just this reviewer |
+
+The bundled [Lite XL tokenizer](rex_reviewer/vendor/xlcore/README.md) runs in
+Lua, with no external highlighter. Unknown languages and expensive lines fall
+back to plain text. Matching uses byte offsets; nested HEEx is partial. Binary
+files, nested repositories, files over 1 MiB and patches over 20,000 lines
+show a notice instead of a text diff.
 
 ## Run a separate development server
 
@@ -15,14 +32,14 @@ from your everyday server. This is **not** a filesystem sandbox: the server
 runs as your user. Keep the socket local; no TCP listener is needed.
 
 ```sh
-socket="unix://$PWD/dev.sock"
+socket="unix://$PWD/.rex-state/reviewer.sock"
 dev() { rex -S "$socket" --autostart=false "$@"; }
-rex config check ./probe.lua
-rex -S "$socket" server start --state-dir "$PWD/.rex-state" --config "$PWD/probe.lua"
+rex config check ./dev.lua
+rex -S "$socket" server start --state-dir "$PWD/.rex-state/reviewer" --config "$PWD/dev.lua"
 dev server status
 ```
 
-Check that the only listener is the checkout's `dev.sock` and that the plugin
+Check that the only listener is the checkout's `reviewer.sock` and that the plugin
 is running. Start options don't change an already running server. Create the
 session **once** (use `dev ls` to check for an existing one):
 
@@ -35,6 +52,25 @@ In a second Rex window, use Add Remote Host with the printed `unix:///...`
 URL. Select `reviewer-sandbox` → `Sandbox`. Registering a CLI host alias alone
 didn't make the session visible in our Mac client. Remote Control isn't needed.
 
+From the sandbox terminal, `cd` to a worktree and press `Ctrl+Shift+R`.
+Alternatively, run `dev do -s reviewer-sandbox review_changes` with the shell
+focused. A clean checkout shows **No uncommitted changes**.
+
+Run `dev do -s reviewer-sandbox ./test.lua` from the checkout to exercise Git,
+patch parsing and highlighting in a temporary repository. The test removes
+its fixture after running. For module-only edits, restart the plugin:
+
+```sh
+dev do -s reviewer-sandbox -e 'return rex.plugin.restart("dev.rexreviewer")'
+```
+
+## Legacy prototype only
+
+The original `probe.lua` sandbox compares `reviewer.lua` with `346fa89`.
+The following notes apply **only** to that prototype, not to `dev.lua`.
+Use a separate socket and state directory with `--config "$PWD/probe.lua"`.
+See [experiments A–D](EXPERIMENTS.md) for disposable feedback receivers.
+
 ```sh
 dev block types
 dev block ls -s reviewer-sandbox
@@ -42,7 +78,7 @@ dev block ls -s reviewer-sandbox
 dev block new dev.rexreviewer.review -s reviewer-sandbox -b SHELL_ID
 ```
 
-## Smoke test
+### Prototype smoke test
 
 1. Press `r` to load the diff. Use `j/k` to move and `v` to start or clear a
    line range. Try a click or a drag in the text area.
@@ -61,7 +97,7 @@ dev block call -s reviewer-sandbox -b REVIEW_ID size
 dev capture -s reviewer-sandbox -b REVIEW_ID --format=vt
 ```
 
-## Preview API notes
+### Prototype API notes
 
 - `probe.lua` declares `rex.plugin`. `module = "reviewer"` resolves to
   `reviewer.lua` beside the config. `rex config check` resolves the module but
