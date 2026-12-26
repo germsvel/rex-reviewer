@@ -210,12 +210,16 @@ local function test_navigation()
   local block = { cache = c, options = { root = root } }
   function block:redraw() end
   function block:after(_, run) run() end
-  navigation.show(block, { path = "sample.lua", line = 7, end_line = 8 })
+  navigation.show(block, { path = "sample.lua", line = 7, end_line = 8, explanation = "Look here" })
+  assert(c.source.highlight and c.source.explanation == "Look here" and not c.store)
   assert(c.source.rows[7].tokens[1] == "comment" and c.source.end_line == 8)
   c.source.cursor, c.source.offset = 9, 16
   local other = "-file [1] café.txt"
-  navigation.show(block, { path = other, line = 1 })
+  navigation.show(block, { path = other, line = 1, explanation = "Second" })
+  navigation.dismiss(block)
+  assert(not c.source.explanation and not c.source.highlight)
   assert(c.source.rows[1].text == "--- plain text")
+  assert(not pcall(navigation.show, block, { path = other, line = 1, explanation = ("a"):rep(501) }))
   for _, path in ipairs({ "/etc/passwd", "../sample.lua", "ignored", ".git/config", "image.bin", "blank", "missing" }) do
     assert(not pcall(navigation.show, block, { path = path, line = 1 }), path)
   end
@@ -225,6 +229,7 @@ local function test_navigation()
   assert(c.source.path == other and #c.jumps == 1)
   navigation.back(block)
   assert(c.source.path == "sample.lua" and c.source.cursor == 9 and c.source.offset == 16)
+  assert(not c.source.explanation and not c.source.highlight)
   navigation.back(block)
   assert(not c.source and c.cursor == 3 and c.offset == 8 and c.anchor == 2 and c.scope.label == "historic")
 end

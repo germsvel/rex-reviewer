@@ -205,7 +205,11 @@ rex.block_type {
   name = "dev.rexreviewer.changes",
   title = "Review Changes",
   methods = {
-    show = { args = { path = "string", line = "number", end_line = "number?" }, run = navigation.show },
+    show = {
+      args = { path = "string", line = "number", end_line = "number?", explanation = "string?" },
+      run = navigation.show,
+    },
+    dismiss = { title = "Dismiss Agent Highlight", keys = "x", run = review_only(navigation.dismiss) },
     back = { title = "Back to Previous Location", keys = "ctrl+o", run = review_only(navigation.back) },
     commits = { title = "Review Commits", keys = "g", run = review_only(open_history) },
     uncommitted = { title = "Review Uncommitted Changes", keys = "u", run = review_only(uncommitted) },

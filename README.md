@@ -81,6 +81,11 @@ pane focus. Lines are one-based and inclusive; omit `end_line` for one line.
 Only tracked or non-ignored worktree files are eligible. Symlinks, binary
 files, files over 1 MiB and files over 20,000 lines are refused.
 
+Add an optional `"explanation":"Why this matters"` (up to 500 bytes) to show
+a note below the highlighted range. Press `x` to clear both without leaving
+the file. Refreshing or navigating away also clears them. They're not drafts
+and never get copied or sent with feedback.
+
 Use `j/k`, `v`, `c` or `r` as in the diff. `Ctrl+O` retraces up to 20 previous
 locations, then returns to the original diff and selection. Esc also goes
 back when there's no selection. A failed jump leaves the view intact.

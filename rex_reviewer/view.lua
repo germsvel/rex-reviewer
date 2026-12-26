@@ -12,7 +12,7 @@ local status = { A = plus, ["?"] = plus, D = minus, M = header }
 
 -- Compose colors once. Selection uses the gutter, never replaces syntax colors.
 local palette = {}
-for mark, bg in pairs({ ["+"] = "#203b32", ["-"] = "#442932", [" "] = "" }) do
+for mark, bg in pairs({ ["+"] = "#203b32", ["-"] = "#442932", [" "] = "", pointed = "#263b55" }) do
   local colors = {}
   for kind, fg in pairs({
     normal = "#cad3f5", keyword = "#c6a0f6", keyword2 = "#8bd5ca",
@@ -43,8 +43,8 @@ local function draw_line(frame, row, x, y, offset, focused, selected, marks, poi
     frame:print(x, y, header(clean(row.text)))
     return
   end
-  local colors = palette[row.mark] or palette[" "]
-  if row.mark ~= " " then
+  local colors = pointed and palette.pointed or palette[row.mark] or palette[" "]
+  if pointed or row.mark ~= " " then
     frame:print(x, y, colors.normal(string.rep(" ", frame.width - x + 1)))
   end
   frame:print(x, y, (row.mark == "+" and plus or minus)(row.mark))
@@ -138,13 +138,25 @@ local function source_view(c, frame, drafts)
   local title = " Worktree · " .. clean(source.path) .. ":" .. range
   frame:print(1, 1, accent(rex.text.truncate_left(title, frame.width)))
   local marks = comments.markers(drafts, source.path)
-  local top = first(source.cursor, #source.rows, frame.height - 2)
-  for i = top, math.min(#source.rows, top + frame.height - 3) do
+  local height = frame.height - 2
+  if source.explanation then
+    local lines = rex.text.wrap("Agent: " .. clean(source.explanation), frame.width - 3)
+    local count = math.min(#lines, math.max(1, math.floor(height / 3)))
+    for i = 1, count do
+      local suffix = i == count and #lines > count and "…" or ""
+      frame:print(2, frame.height - count + i - 1, header(lines[i] .. suffix))
+    end
+    height = height - count
+  end
+  local top = first(source.cursor, #source.rows, height)
+  for i = top, math.min(#source.rows, top + height - 1) do
     local selected = source.anchor and i >= math.min(source.anchor, source.cursor) and i <= math.max(source.anchor, source.cursor)
-    local pointed = i >= source.line and i <= source.end_line
+    local pointed = source.highlight and i >= source.line and i <= source.end_line
     draw_line(frame, source.rows[i], 1, i - top + 2, source.offset, i == source.cursor, selected, marks, pointed)
   end
-  local help = source.anchor and "VISUAL  c comment  Esc cancel" or "Ctrl+O back  j/k move  v range  c comment  p pending  r refresh"
+  local help = source.highlight and "Ctrl+O back  x dismiss" or "Ctrl+O back"
+  help = help .. "  j/k move  v range  c comment  p pending  r refresh"
+  if source.anchor then help = "VISUAL  c comment  Esc cancel" end
   frame:print(1, frame.height, accent(" " .. clean(c.notice or help)))
 end
 

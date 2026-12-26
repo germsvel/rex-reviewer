@@ -34,7 +34,12 @@ end
 function navigation.show(self, args)
   local c = self.cache
   assert(not (c.pending or c.history or c.picker or c.sending or c.refreshing), "Reviewer is busy")
+  local note = args.explanation
+  if note ~= nil then
+    assert(type(note) == "string" and note:match("%S") and #note <= 500, "Use a short explanation (1–500 bytes)")
+  end
   local source = location(self.options.root, args)
+  source.highlight, source.explanation = true, note
   c.jumps = c.jumps or {}
   local old = c.source
   if old then
@@ -56,6 +61,14 @@ local function restore(self, saved)
   if saved.anchor and saved.anchor <= #source.rows then source.anchor = saved.anchor end
   display(self, source)
   return true
+end
+
+-- Highlights belong to this visit only, never to history or pending feedback.
+function navigation.dismiss(self)
+  local c = self.cache
+  if c.source and not c.pending then
+    c.source.highlight, c.source.explanation, c.notice = nil, nil, nil
+  end
 end
 
 function navigation.back(self)
