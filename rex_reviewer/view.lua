@@ -121,8 +121,12 @@ function view.draw(c, frame)
   local browsing = c.focus == "files"
   local sidebar = math.min(42, math.floor(w * 0.32))
   if w < 62 then sidebar = browsing and #files > 0 and w or 0 end
+  local scope = c.against and ("Branch vs " .. clean(c.against)) or "Uncommitted"
   if sidebar > 0 then
-    local title = string.format(" Changes · %d", #files)
+    local title = string.format(" %s · %d", scope, #files)
+    if rex.text.width(title) >= sidebar then
+      title = c.against and (" Branch …" .. rex.text.truncate_left(scope, sidebar - 10)) or " Uncommitted"
+    end
     frame:print(1, 1, (browsing and accent or muted)(title))
     local top = first(c.index or 1, #files, h - 2)
     for y = 2, h - 1 do
@@ -140,7 +144,8 @@ function view.draw(c, frame)
   if sidebar < w then
     local x = sidebar + 1
     local current = files[c.index]
-    local title = current and clean(current.path) or "Uncommitted changes"
+    local title = current and clean(current.path) or "Changes"
+    if sidebar == 0 then title = scope .. " · " .. title end
     frame:print(x, 1, (browsing and header or accent)(" " .. title))
     if c.message then
       frame:print(x, 3, muted(" " .. clean(c.message)))
@@ -156,7 +161,12 @@ function view.draw(c, frame)
   local help = browsing and "j/k files  Enter diff" or "j/k lines  v range  c comment  Tab files"
   if w < 86 then help = browsing and "Enter diff" or "v range  c comment" end
   if c.anchor then help = "VISUAL  c comment  Esc cancel" end
-  help = "p pending (" .. #drafts .. ")  s send  " .. help .. "  r refresh  q quit"
+  local toggle = c.branch and "b local" or "b branch"
+  if w < 62 then
+    help = help .. "  " .. toggle .. "  B base  p pending"
+  else
+    help = toggle .. "  B base  p pending (" .. #drafts .. ")  s send  " .. help .. "  r refresh  q quit"
+  end
   frame:print(1, h, accent(" " .. clean(c.notice or help)))
 end
 

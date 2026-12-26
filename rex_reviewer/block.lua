@@ -27,23 +27,29 @@ local function load_file(self)
   paint()
 end
 
-local function refresh(self)
+local function load_changes(self, branch)
   local c = self.cache
-  if c.picker then return delivery.choose(self) end
   if c.refreshing or c.sending then return end
   c.refreshing = true
   feedback.reset(c)
+  local ok, result = pcall(git.changes, self.options.root, branch)
+  if not ok and branch ~= c.branch then
+    -- A bad override must not replace a working comparison.
+    c.refreshing, c.notice = false, tostring(result)
+    self:redraw()
+    return
+  end
   feedback.reload(self)
   if not c.store then c.pending = nil end
-  c.anchor = nil
+  c.anchor, c.refreshing = nil, false
   local previous = c.files and c.files[c.index]
-  local ok, result = pcall(git.changes, self.options.root)
-  c.refreshing = false
   c.files, c.rows, c.index, c.cursor, c.offset = {}, {}, 1, 1, 0
   if not ok then c.message = tostring(result); self:redraw(); return end
+  c.branch, c.against = branch, result.against
+  if branch then c.override = branch.against end
   c.files, c.base = result.files, result.base
   if #c.files == 0 then
-    c.message = "No uncommitted changes"
+    c.message = branch and "No branch changes" or "No uncommitted changes"
     c.focus = "files"
     self:redraw()
     return
@@ -52,6 +58,28 @@ local function refresh(self)
     if previous and file.path == previous.path then c.index = i end
   end
   load_file(self)
+end
+
+local function refresh(self)
+  local c = self.cache
+  if c.picker then return delivery.choose(self) end
+  load_changes(self, c.branch)
+end
+
+local function toggle_branch(self)
+  local c = self.cache
+  if c.pending then return end
+  if c.branch then load_changes(self, nil)
+  else load_changes(self, { against = c.override }) end
+end
+
+local function choose_base(self)
+  local c = self.cache
+  if c.pending or c.refreshing then return end
+  local name = self:input { title = "Base branch (blank: auto)", text = c.override or "" }
+  if not name then return end
+  name = name:match("^%s*(.-)%s*$")
+  load_changes(self, { against = name ~= "" and name or nil })
 end
 
 local function move(self, delta)
@@ -110,8 +138,10 @@ end
 
 rex.block_type {
   name = "dev.rexreviewer.changes",
-  title = "Uncommitted Changes",
+  title = "Review Changes",
   methods = {
+    branch = { title = "Toggle Branch / Uncommitted", keys = "b", run = review_only(toggle_branch) },
+    base = { title = "Set Base Branch", keys = "shift+b", run = review_only(choose_base) },
     send = { title = "Choose Agent for Feedback", keys = "s", run = delivery.choose },
     enter = { title = "Switch View or Paste to Agent", keys = "enter", run = enter },
     select_range = { title = "Select Range", keys = "v", run = review_only(feedback.select) },

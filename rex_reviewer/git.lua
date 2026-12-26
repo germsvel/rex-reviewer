@@ -20,9 +20,55 @@ function git.draft_path(root)
   return dir .. "/rex-reviewer.json"
 end
 
-function git.changes(root)
+local function default_ref(tips, defaults)
+  if defaults.origin then return defaults.origin end
+  local remote, target = next(defaults)
+  if remote and not next(defaults, remote) then return target end
+  for _, name in ipairs({ "main", "master" }) do
+    local origin, local_ref = "refs/remotes/origin/" .. name, "refs/heads/" .. name
+    if tips[origin] then return origin end
+    if tips[local_ref] then return local_ref end
+  end
+  error("No default branch · Shift+B to set a base", 0)
+end
+
+-- User input is a lookup key, never a Git option or revision expression.
+local function named_ref(tips, name)
+  if tips[name] then return name end
+  local local_ref, remote_ref = "refs/heads/" .. name, "refs/remotes/" .. name
+  if tips[local_ref] and tips[remote_ref] then error("Ambiguous base · use refs/heads/ or refs/remotes/", 0) end
+  if tips[local_ref] then return local_ref end
+  if tips[remote_ref] then return remote_ref end
+  error("Unknown base branch: " .. name, 0)
+end
+
+local function branch_base(root, head, override)
+  if not head then error("Branch review needs a first commit", 0) end
+  local refs = run(root, { "for-each-ref", "--format=%(refname) %(objectname) %(symref)", "refs/heads", "refs/remotes" })
+  local tips, defaults = {}, {}
+  for line in refs:gmatch("[^\n]+") do
+    local ref, oid, target = line:match("^(%S+) (%x+) (.*)$")
+    tips[ref] = oid
+    local remote = ref:match("^refs/remotes/(.+)/HEAD$")
+    if remote and target ~= "" then defaults[remote] = target end
+  end
+
+  local ref = override and named_ref(tips, override) or default_ref(tips, defaults)
+  if not tips[ref] then error("Missing base · Shift+B to set a base", 0) end
+  local name = ref:match("^refs/heads/(.+)$") or ref:match("^refs/remotes/(.+)$")
+  local base = run(root, { "merge-base", head, tips[ref] }, 1):match("%x+")
+  if not base then error("No common ancestor with " .. name .. " · Shift+B to change base", 0) end
+  return base, name
+end
+
+-- A branch scope includes committed work and the same local edits as the
+-- default scope. Pin the merge base for both the file list and lazy patches.
+function git.changes(root, branch)
   local base = run(root, { "rev-parse", "--verify", "--quiet", "HEAD" }, 1):match("%x+")
-  if not base then
+  local against
+  if branch then
+    base, against = branch_base(root, base, branch.against)
+  elseif not base then
     -- Git recognizes the empty tree without writing an object, including in SHA-256 repos.
     base = run(root, { "hash-object", "-t", "tree", "--stdin" }):match("%x+")
   end
@@ -40,7 +86,7 @@ function git.changes(root)
     files[#files + 1] = { path = path, status = "?" }
   end
   table.sort(files, function(a, b) return a.path < b.path end)
-  return { files = files, base = base }
+  return { files = files, base = base, against = against }
 end
 
 function git.patch(root, base, file)

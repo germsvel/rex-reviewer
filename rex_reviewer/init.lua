@@ -28,7 +28,7 @@ end
 local function setup(options)
   rex.plugin { name = "dev.rexreviewer", module = "rex_reviewer.block" }
   rex.action {
-    name = "review_changes", title = "Review Uncommitted Changes",
+    name = "review_changes", title = "Review Changes",
     run = function(ctx) return open(ctx, options and options.agents) end,
   }
   if options and options.key then rex.bind(options.key, "review_changes") end

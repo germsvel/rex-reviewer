@@ -1,7 +1,7 @@
 # rex-reviewer
 
 Review the invoking terminal's Git worktree in a native Rex split. Browse files
-on the left and read unified diffs on the right. The reviewer compares HEAD to
+on the left and read unified diffs on the right. By default it compares HEAD to
 the working tree (staged and unstaged edits together) and includes non-ignored
 untracked files. Renames appear as a deletion and an addition. Before the first
 commit, the comparison starts from an empty tree.
@@ -15,6 +15,8 @@ submitting. See the [release sequence](docs/sequences/rex-reviewer.md).
 | `j` / `k`, arrows, Page Up / Down | Move through files or diff lines |
 | Enter or Tab | Switch between files and diff (one at a time below 62 columns) |
 | `h` / `l` or left / right | Pan long diff lines |
+| `b` | Toggle between uncommitted changes and the whole branch |
+| `Shift+B` | Set the base branch; submit an empty field for automatic detection |
 | `v` | Start or clear a line selection in the diff; extend with `j` / `k` |
 | `c` | Comment on the current line or selection; Enter saves, Esc cancels |
 | `p` | Open or close pending comments across files |
@@ -31,6 +33,20 @@ Lua, with no external highlighter. Unknown languages and expensive lines fall
 back to plain text. Matching uses byte offsets; nested HEEx is partial. Binary
 files, nested repositories, files over 1 MiB and patches over 20,000 lines
 show a notice instead of a text diff.
+
+## Branch review
+
+Press `b` to compare the current worktree to the common ancestor of HEAD
+and the base branch. You see committed work plus local changes, not changes
+made only on the base branch. Press `b` again for just uncommitted changes.
+Both views share pending comments.
+
+Automatic detection prefers the default branch recorded by `origin/HEAD`,
+then a sole other remote default, then `origin/main`, `main`, `origin/master`
+or `master`. The reviewer doesn't fetch. Use `Shift+B` to enter a local or
+remote-tracking branch such as `release` or `upstream/trunk`. The override
+stays in this view across toggles. Press `r` after a commit or fetch to
+recompute the comparison.
 
 ## Pending comments
 
