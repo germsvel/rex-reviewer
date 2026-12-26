@@ -30,30 +30,36 @@ end
 
 function feedback.cancel(self)
   local c = self.cache
-  if not c.deleting then c.pending, c.anchor = nil, nil end
+  if not c.deleting then
+    local page = c.source or c
+    c.pending, page.anchor = nil, nil
+  end
   feedback.reset(c)
 end
 
 local function on_code(c)
-  if not c.pending and c.focus == "diff" and c.rows then
-    local row = c.rows[c.cursor]
+  local page = c.source or c
+  if not c.pending and (c.source or c.focus == "diff") and page.rows then
+    local row = page.rows[page.cursor]
     if row and (row.old or row.new) then return true end
   end
-  c.notice = "Move to a numbered diff line first"
+  c.notice = "Move to a numbered line first"
 end
 
 function feedback.select(self)
   local c = self.cache
   feedback.reset(c)
-  if c.anchor then c.anchor = nil
-  elseif on_code(c) then c.anchor = c.cursor end
+  local page = c.source or c
+  if page.anchor then page.anchor = nil
+  elseif on_code(c) then page.anchor = page.cursor end
 end
 
 local function save(c, items, notice)
   local ok, err = pcall(drafts.save, c.store, items)
   if not ok then c.notice = tostring(err); return end
   c.choice = math.max(1, math.min(c.choice, #items))
-  c.anchor, c.notice = nil, notice
+  local page = c.source or c
+  page.anchor, c.notice = nil, notice
 end
 
 local function prompt(self, draft, editing)
@@ -76,9 +82,11 @@ function feedback.add(self)
   local c = self.cache
   feedback.reset(c)
   if not on_code(c) then return end
-  local draft, err = comments.capture(c.files[c.index].path, c.rows, c.anchor or c.cursor, c.cursor)
+  local page = c.source or c
+  local path = page.path or c.files[c.index].path
+  local draft, err = comments.capture(path, page.rows, page.anchor or page.cursor, page.cursor)
   if not draft then c.notice = err; return end
-  draft.revision = c.scope and c.scope.label
+  if not c.source then draft.revision = c.scope and c.scope.label end
   feedback.reload(self)
   if c.store then prompt(self, draft, false) end
 end

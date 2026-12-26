@@ -65,6 +65,26 @@ Press `r` in the picker for new commits. In the diff, `r` keeps the selected
 commits fixed. Historical comments include their revision labels in pending
 feedback, copied text and agent pastes.
 
+## Show code from an agent
+
+With a reviewer open, target its block ID explicitly. For example, from
+the sandbox (using the `dev` function below):
+
+```sh
+dev block ls -s reviewer-sandbox
+dev block call -s reviewer-sandbox -b REVIEW_ID show '{"path":"rex_reviewer/git.lua","line":23,"end_line":28}'
+```
+
+Use the `dev.rexreviewer.changes` block for that worktree. This opens the
+current file in the reviewer, even from a historical diff, without changing
+pane focus. Lines are one-based and inclusive; omit `end_line` for one line.
+Only tracked or non-ignored worktree files are eligible. Symlinks, binary
+files, files over 1 MiB and files over 20,000 lines are refused.
+
+Use `j/k`, `v`, `c` or `r` as in the diff. `Ctrl+O` retraces up to 20 previous
+locations, then returns to the original diff and selection. Esc also goes
+back when there's no selection. A failed jump leaves the view intact.
+
 ## Pending comments
 
 Select numbered lines within one hunk. A `*` in the gutter marks a comment's

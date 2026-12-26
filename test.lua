@@ -204,6 +204,31 @@ local function test_history(dir)
   assert(#merge.files == 1 and merge.files[1].path == "upstream")
 end
 
+local function test_navigation()
+  local navigation = require "rex_reviewer.navigation"
+  local c = { focus = "diff", cursor = 3, anchor = 2, offset = 8, scope = { label = "historic" } }
+  local block = { cache = c, options = { root = root } }
+  function block:redraw() end
+  function block:after(_, run) run() end
+  navigation.show(block, { path = "sample.lua", line = 7, end_line = 8 })
+  assert(c.source.rows[7].tokens[1] == "comment" and c.source.end_line == 8)
+  c.source.cursor, c.source.offset = 9, 16
+  local other = "-file [1] café.txt"
+  navigation.show(block, { path = other, line = 1 })
+  assert(c.source.rows[1].text == "--- plain text")
+  for _, path in ipairs({ "/etc/passwd", "../sample.lua", "ignored", ".git/config", "image.bin", "blank", "missing" }) do
+    assert(not pcall(navigation.show, block, { path = path, line = 1 }), path)
+  end
+  for _, last in ipairs({ 0, 1.5, 2 }) do
+    assert(not pcall(navigation.show, block, { path = other, line = 1, end_line = last }))
+  end
+  assert(c.source.path == other and #c.jumps == 1)
+  navigation.back(block)
+  assert(c.source.path == "sample.lua" and c.source.cursor == 9 and c.source.offset == 16)
+  navigation.back(block)
+  assert(not c.source and c.cursor == 3 and c.offset == 8 and c.anchor == 2 and c.scope.label == "historic")
+end
+
 local function test_branch()
   local dir = root .. "/branch"
   exec({ "git", "init", "-q", "-b", "trunk", dir }, root)
@@ -295,6 +320,7 @@ local function test()
   for _, row in ipairs(files["sample.lua"].rows) do found[row.text] = row end
   assert(found.removed.tokens[1] == "comment" and found.added.tokens[1] == "comment")
   assert(found["local two = 2"].new == 19 and found["local two = 2"].tokens[1] == "keyword")
+  test_navigation()
   test_comments(files)
   test_branch()
 end

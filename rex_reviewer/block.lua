@@ -3,6 +3,7 @@ local patch = require "rex_reviewer.patch"
 local view = require "rex_reviewer.view"
 local feedback = require "rex_reviewer.feedback"
 local delivery = require "rex_reviewer.delivery"
+local navigation = require "rex_reviewer.navigation"
 
 local function load_file(self)
   local c = self.cache
@@ -42,6 +43,8 @@ local function load_changes(self, scope)
   feedback.reload(self)
   if not c.store then c.pending = nil end
   c.anchor, c.refreshing = nil, false
+  -- A show call may precede the first frame. Initialize the diff underneath it.
+  if ok and c.files then c.source, c.jumps = nil, nil end
   local previous = c.files and c.files[c.index]
   c.files, c.rows, c.index, c.cursor, c.offset = {}, {}, 1, 1, 0
   if not ok then c.message = tostring(result); self:redraw(); return end
@@ -89,6 +92,12 @@ local function refresh(self)
   local c = self.cache
   if c.picker then return delivery.choose(self) end
   if c.history then return open_history(self) end
+  if c.source then
+    feedback.reset(c)
+    feedback.reload(self)
+    if not c.store then c.pending = nil end
+    return navigation.refresh(self)
+  end
   load_changes(self, c.scope)
 end
 
@@ -125,6 +134,11 @@ local function move(self, delta)
     c.choice = math.max(1, math.min(#c.store.items, c.choice + delta))
     return
   end
+  if c.source then
+    local source = c.source
+    source.cursor = math.max(1, math.min(#source.rows, source.cursor + delta))
+    return
+  end
   if c.refreshing or not c.files or #c.files == 0 then return end
   if c.focus == "files" then
     local index = math.max(1, math.min(#c.files, c.index + delta))
@@ -141,6 +155,7 @@ local function switch(self)
   local c = self.cache
   if c.history or c.picker or c.sending then return end
   if c.pending then return feedback.pending(self) end
+  if c.source then return navigation.back(self) end
   feedback.cancel(self)
   if c.files and #c.files > 0 then c.focus = c.focus == "files" and "diff" or "files" end
 end
@@ -148,7 +163,9 @@ end
 local function scroll(self, delta)
   local c = self.cache
   feedback.reset(c)
-  if not c.history and not c.picker and not c.pending and c.focus == "diff" then c.offset = math.max(0, c.offset + delta) end
+  if c.history or c.picker or c.pending then return end
+  local page = c.source or c
+  if c.source or c.focus == "diff" then page.offset = math.max(0, page.offset + delta) end
 end
 
 local function select_range(self)
@@ -173,6 +190,8 @@ end
 local function cancel(self)
   if self.cache.history then self.cache.history = nil; return end
   if self.cache.picker then self.cache.picker = nil; return end
+  local c = self.cache
+  if c.source and not c.pending and not c.source.anchor then return navigation.back(self) end
   feedback.cancel(self)
 end
 
@@ -186,6 +205,8 @@ rex.block_type {
   name = "dev.rexreviewer.changes",
   title = "Review Changes",
   methods = {
+    show = { args = { path = "string", line = "number", end_line = "number?" }, run = navigation.show },
+    back = { title = "Back to Previous Location", keys = "ctrl+o", run = review_only(navigation.back) },
     commits = { title = "Review Commits", keys = "g", run = review_only(open_history) },
     uncommitted = { title = "Review Uncommitted Changes", keys = "u", run = review_only(uncommitted) },
     branch = { title = "Toggle Branch / Uncommitted", keys = "b", run = review_only(toggle_branch) },
@@ -214,7 +235,7 @@ rex.block_type {
     local c = self.cache
     if not c.focus then
       c.focus, c.message = "files", "Loading…"
-      self:after(0, refresh)
+      self:after(0, function(block) load_changes(block, nil) end)
     end
     c.page = math.max(1, frame.height - 3)
     view.draw(c, frame)

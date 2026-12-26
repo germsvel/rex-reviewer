@@ -32,11 +32,11 @@ local function first(cursor, count, height)
   return math.max(1, math.min(count - height + 1, cursor - math.floor(height / 2)))
 end
 
-local function draw_line(frame, row, x, y, offset, focused, selected, marks)
+local function draw_line(frame, row, x, y, offset, focused, selected, marks, pointed)
   local number = row.new or row.old
   local marked = number and marks[number .. ":" .. row.mark .. row.text]
   local gutter = string.format("%s%4s%5s%s", focused and ">" or " ", row.old or "", row.new or "", marked and "*" or " ")
-  local paint = (focused or selected) and active or (marked and accent or muted)
+  local paint = (focused or selected) and active or (pointed and inactive or (marked and accent or muted))
   frame:print(x, y, paint(gutter))
   x = x + #gutter
   if row.mark == "@" or row.mark == "\\" then
@@ -131,6 +131,23 @@ local function history_view(c, frame)
   frame:print(1, frame.height, accent(" " .. clean(c.notice or "Enter review  v range  Esc back  j/k move  r refresh")))
 end
 
+local function source_view(c, frame, drafts)
+  local source = c.source
+  local range = tostring(source.line)
+  if source.end_line ~= source.line then range = range .. "-" .. source.end_line end
+  local title = " Worktree · " .. clean(source.path) .. ":" .. range
+  frame:print(1, 1, accent(rex.text.truncate_left(title, frame.width)))
+  local marks = comments.markers(drafts, source.path)
+  local top = first(source.cursor, #source.rows, frame.height - 2)
+  for i = top, math.min(#source.rows, top + frame.height - 3) do
+    local selected = source.anchor and i >= math.min(source.anchor, source.cursor) and i <= math.max(source.anchor, source.cursor)
+    local pointed = i >= source.line and i <= source.end_line
+    draw_line(frame, source.rows[i], 1, i - top + 2, source.offset, i == source.cursor, selected, marks, pointed)
+  end
+  local help = source.anchor and "VISUAL  c comment  Esc cancel" or "Ctrl+O back  j/k move  v range  c comment  p pending  r refresh"
+  frame:print(1, frame.height, accent(" " .. clean(c.notice or help)))
+end
+
 function view.draw(c, frame)
   local w, h = frame.width, frame.height
   if w < 18 or h < 4 then frame:print(1, 1, "Enlarge reviewer"); return end
@@ -138,6 +155,7 @@ function view.draw(c, frame)
   if c.picker then return picker(c, frame) end
   if c.pending then return pending(c, frame) end
   local drafts = c.store and c.store.items or {}
+  if c.source then return source_view(c, frame, drafts) end
   local files, rows = c.files or {}, c.rows or {}
   local browsing = c.focus == "files"
   local sidebar = math.min(42, math.floor(w * 0.32))

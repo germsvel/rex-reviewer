@@ -166,4 +166,25 @@ function git.patch(root, base, file)
   return patch, original
 end
 
+-- An agent may point outside the current diff, but not outside the worktree
+-- or into ignored files. Resolve symlinks before asking Git about the path.
+function git.source(root, path)
+  assert(type(path) == "string" and path ~= "" and not path:find("%c") and path:sub(1, 1) ~= "/",
+    "Use a worktree-relative file path")
+  for part in path:gmatch("[^/]+") do
+    assert(part ~= "." and part ~= "..", "Use a worktree-relative file path")
+  end
+  local dir = assert(rex.fs.realpath(root))
+  local full = dir .. "/" .. path
+  assert(rex.fs.realpath(full) == full, "Missing file or symlink")
+  local stat = rex.fs.stat(full)
+  assert(stat and stat.kind == "file", "Expected a regular file")
+  assert(stat.size <= max_bytes, "File exceeds 1 MiB")
+  local listed = run(root, { "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", path })
+  assert(listed:match("^([^%z]+)") == path, "File is ignored or outside this worktree")
+  local text = assert(rex.fs.read(full))
+  assert(not text:find("%z"), "Binary file")
+  return text
+end
+
 return git
