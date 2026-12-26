@@ -262,3 +262,48 @@ Lite XL's multi-capture TypeScript declarations, so we use the first style.
 Not every Lite XL plugin is compatible. Load only audited, bundled definitions
 (they are executable Lua), cache tokenization outside draw, and bound work on
 long lines before using this on arbitrary diffs. No production integration yet.
+
+## J. Lite XL tokenizer in the same Rex runtime
+
+Use the section H setup with `experiments/lite/xl-init.lua` and
+`dev.xlprobe.diff` instead of the syntax probe. On a fresh block try:
+
+```sh
+syn block call -s syntax-test -b VIEW_ID examples
+syn block call -s syntax-test -b VIEW_ID long_line
+syn block call -s syntax-test -b VIEW_ID bench '{"xl":false}'
+syn block call -s syntax-test -b VIEW_ID bench '{"xl":true}'
+```
+
+[Upstream Lite XL tokenizer](https://github.com/lite-xl/lite-xl/blob/df8fffd9c29fbd2f5c9a0a927ec7ec64814e619b/data/core/tokenizer.lua)
+(MIT, notice beside the copy in `experiments/lite/vendor/xlcore/`). Rex
+rejected the upstream `::continue::` label. The only control-flow patch
+replaces the forward goto past an empty match with an if/elseif. The
+[probe](experiments/lite/xl.lua) provides module stubs, a monotonic clock,
+a 60 fps budget and byte-indexed aliases for XL string methods. These shims
+change globals in this isolated plugin only; do not install them in a shared
+runtime. Production should isolate these dependencies, bound work, handle
+bad patterns without crashing, and reject unsupported regex grammars.
+
+- Same 251-line reviewer.lua, same Lite Lua definition, source round-trip
+  assertions, seven alternating runs per engine: medians **6.65 ms Lite**
+  and **15.85 ms XL** inside the callback. Excludes disk read, rendering
+  and CLI overhead. Not a claim about other languages, files or machines.
+- A 3,300-byte line yielded 1,200 spans after two pauses. The test resumed
+  immediately; a real reviewer should schedule work outside the draw loop.
+- The TypeScript rule colors `interface` and `User` separately. The stock
+  Elixir rules still style the entire ~H heredoc as a string. Two extra
+  delimiter rules select HEEx inside ~H and Elixir inside braces. Verified
+  tag, function and assign tokens plus return to Elixir after the heredoc.
+  This tests a simple text node, not full Phoenix syntax or balanced braces.
+- Accented text, CJK and emoji round-tripped inside strings/comments. Byte
+  indexing is not equivalent to Unicode pattern matching. Don't confuse
+  byte offsets with screen cells; use Rex text width for layout.
+- Static survey at the section I plugin pin: of 104 top-level language_*.lua
+  files, one (assembly_x86) was truncated. Of 103 complete files, 13 had
+  literal regex assignments, 43 had table-valued token types, and 12 had
+  literal nested syntax assignments. Absence of a regex assignment doesn't
+  establish compatibility. At the XL core pin, C, C++, JS and Markdown had
+  regex assignments; original Lite has pattern-only alternatives. Named
+  sublanguages need a syntax.get resolver; this test uses direct grammar
+  tables. No native regex engine, editor process or external parser was used.
