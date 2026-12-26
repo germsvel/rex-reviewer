@@ -65,6 +65,12 @@ local function draw_line(frame, row, x, y, offset, focused, selected, marks, poi
   end
 end
 
+local function footer(c, help)
+  local message = c.refresh_error or c.notice or help
+  if (c.stale_count or 0) > 0 then message = c.stale_count .. " stale [p]  " .. message end
+  return accent(" " .. clean(message))
+end
+
 local function pending(c, frame)
   local items, w, h = c.store.items, frame.width, frame.height
   frame:print(1, 1, accent(" Pending comments · " .. #items))
@@ -77,7 +83,8 @@ local function pending(c, frame)
       local item = items[i]
       local paint = i == c.choice and active or muted
       local label = rex.text.truncate_left(clean(comments.location(item)), math.floor(w / 2))
-      frame:print(1, i - top + 2, paint((i == c.choice and "> " or "  ") .. label .. "  " .. clean(item.note)))
+      local warning = c.stale[item] and "[stale] " or ""
+      frame:print(1, i - top + 2, paint((i == c.choice and "> " or "  ") .. warning .. label .. "  " .. clean(item.note)))
     end
     local item = items[c.choice]
     local y = math.min(height, #items) + 3
@@ -103,6 +110,7 @@ local function picker(c, frame)
   local asking = c.picker.selection ~= nil
   local title = asking and " Ask about " .. clean(comments.location(c.picker.selection))
     or " Paste feedback · " .. #c.store.items .. " pending · no submission"
+  if not asking and c.stale_count > 0 then title = " " .. c.stale_count .. " stale ·" .. title end
   frame:print(1, 1, accent(title))
   local top = first(index, #targets, frame.height - 2)
   for i = top, math.min(#targets, top + frame.height - 3) do
@@ -141,7 +149,7 @@ local function source_view(c, frame, drafts)
   if source.end_line ~= source.line then range = range .. "-" .. source.end_line end
   local title = " Worktree · " .. clean(source.path) .. ":" .. range
   frame:print(1, 1, accent(rex.text.truncate_left(title, frame.width)))
-  local marks = comments.markers(drafts, source.path)
+  local marks = comments.markers(drafts, source.path, nil, c.stale)
   local height = frame.height - 2
   if source.explanation then
     local lines = rex.text.wrap("Agent: " .. clean(source.explanation), frame.width - 3)
@@ -161,7 +169,7 @@ local function source_view(c, frame, drafts)
   local help = source.highlight and "Ctrl+O back  x dismiss" or "Ctrl+O back"
   help = help .. "  j/k move  v range  c comment  p pending  r refresh"
   if source.anchor then help = "VISUAL  c comment  Esc cancel" end
-  frame:print(1, frame.height, accent(" " .. clean(c.notice or help)))
+  frame:print(1, frame.height, footer(c, help))
 end
 
 function view.draw(c, frame)
@@ -209,7 +217,7 @@ function view.draw(c, frame)
       frame:print(x, 3, muted(" " .. clean(c.message)))
     else
       local top = first(c.cursor, #rows, h - 2)
-      local marks = comments.markers(drafts, current.path, revision)
+      local marks = comments.markers(drafts, current.path, revision, c.stale)
       for i = top, math.min(#rows, top + h - 3) do
         local selected = c.anchor and i >= math.min(c.anchor, c.cursor) and i <= math.max(c.anchor, c.cursor)
         draw_line(frame, rows[i], x, i - top + 2, c.offset, not browsing and i == c.cursor, selected, marks)
@@ -229,7 +237,7 @@ function view.draw(c, frame)
     if #help + 12 < w then help = help .. "  r refresh" end
     if #help + 9 < w then help = help .. "  q quit" end
   end
-  frame:print(1, h, accent(" " .. clean(c.notice or help)))
+  frame:print(1, h, footer(c, help))
 end
 
 return view

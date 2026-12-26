@@ -16,6 +16,7 @@ local function decode(raw)
   for _, item in ipairs(items) do
     assert(type(item.path) == "string" and type(item.note) == "string")
     assert(item.revision == nil or type(item.revision) == "string")
+    assert(item.base == nil or (type(item.base) == "string" and item.base:match("^%x+$")))
     assert(type(item.snippet) == "string" and item.snippet:match("^[ +%-]"))
     if item.old then assert(valid_range(item.old, item.old_end)) end
     if item.new then assert(valid_range(item.new, item.new_end)) end

@@ -383,3 +383,17 @@ a live coding agent. Selecting lines 1–2 of `experiments/sample.txt` and
 submitting a question produced one bracketed paste, one Return, and focus
 on that receiver. Unlike feedback delivery, this explicitly submits. The
 agent's existing prompt contents are not exposed by Rex.
+
+## N. Automatic refresh
+
+On an isolated Unix socket, a two-second block timer followed a line in
+`b.lua` after inserting a line above it and creating `a.lua`. The cursor moved
+from line 2 to 3 but the saved comment stayed at 2. Pending showed `[stale]`
+until the original code was restored. A same-size edit during visual mode
+only appeared after Escape. The timer compares patch text, not file size
+or timestamps, and reuses highlighted rows when the patch is unchanged.
+
+A fixture exposed a Git edge case: after a staged deletion, recreating the
+file leaves Git reporting both a deletion and an untracked file. Checking
+the deletion patch alone misses the restoration. Check for the path on disk
+as well before treating a whole-file deletion as current.

@@ -20,6 +20,26 @@ function patch.parse(text)
   return rows
 end
 
+-- Follow the nearest matching line on the same side. If it was edited,
+-- prefer its line number to the old screen row (hunks may have changed).
+function patch.relocate(previous, cursor, rows)
+  local old = previous[cursor]
+  if not old then return math.min(2, #rows) end
+  local side = old.new and "new" or "old"
+  local best, distance, nearest, gap
+  for i, row in ipairs(rows) do
+    local delta = math.abs(i - cursor)
+    if old[side] and row[side] then
+      delta = math.abs(row[side] - old[side])
+      if not gap or delta < gap then nearest, gap = i, delta end
+    end
+    if row.text == old.text and row.mark == old.mark and (not distance or delta < distance) then
+      best, distance = i, delta
+    end
+  end
+  return best or nearest or math.min(cursor, #rows)
+end
+
 -- Unchanged lines omitted by Git are identical on both sides. Consume them
 -- from the original blob to carry syntax state across hunk boundaries.
 function patch.colorize(path, rows, original)

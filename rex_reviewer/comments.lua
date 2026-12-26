@@ -61,10 +61,10 @@ function comments.question(selection, question)
 end
 
 -- Mark only the original starting line, not unrelated text at that number.
-function comments.markers(drafts, path, revision)
+function comments.markers(drafts, path, revision, stale)
   local marks = {}
   for _, draft in ipairs(drafts) do
-    if draft.path == path and draft.revision == revision then
+    if draft.path == path and draft.revision == revision and not (stale and stale[draft]) then
       local first = draft.snippet:match("^[^\n]+")
       local number = first:sub(1, 1) == "-" and draft.old or draft.new
       marks[number .. ":" .. first] = true

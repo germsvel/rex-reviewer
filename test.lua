@@ -156,7 +156,13 @@ local function test_comments(files)
   c = {}
   block.cache = c
   feedback.pending(block)
-  assert(#c.store.items == 2)
+  assert(#c.store.items == 2 and c.stale_count == 0)
+  write("deleted.ex", "def gone(), do: :ok\n")
+  feedback.check(block)
+  assert(c.stale[c.store.items[2]] and not c.stale[c.store.items[1]])
+  assert(rex.fs.remove(root .. "/deleted.ex"))
+  feedback.check(block)
+  assert(c.stale_count == 0)
   block.answer = "Keep it."
   feedback.edit(block)
   assert(block.initial == "Keep this?")
@@ -301,6 +307,70 @@ local function test_branch()
   test_history(dir)
 end
 
+local function test_refresh()
+  local review = require "rex_reviewer.review"
+  local feedback = require "rex_reviewer.feedback"
+  local navigation = require "rex_reviewer.navigation"
+  local dir = root .. "/refresh"
+  exec({ "git", "init", "-q", "-b", "main", dir }, root)
+  local c = { focus = "files" }
+  local block = { cache = c, options = { root = dir } }
+  function block:redraw() end
+  function block:after(_, run) run() end
+  function block:input() return "Review this" end
+  review.load(block, nil)
+  assert(#c.files == 0)
+  local body = "local a = 1\nlocal b = 2\nreturn a + b\n"
+  write("refresh/b.lua", body)
+  review.poll(block)
+  assert(c.files[c.index].path == "b.lua")
+  c.focus, c.cursor, c.offset = "diff", 3, 8
+  feedback.select(block)
+  c.cursor = 4
+  feedback.add(block)
+  local draft = c.store.items[1]
+  local saved = c.store.raw
+  local rows = c.rows
+  review.poll(block)
+  assert(c.rows == rows and not c.stale[draft])
+
+  write("refresh/a.lua", "-- new file\n")
+  write("refresh/b.lua", "-- inserted\n" .. body)
+  feedback.select(block)
+  review.poll(block)
+  assert(c.rows == rows and c.anchor == 4)
+  feedback.cancel(block)
+  review.poll(block)
+  assert(c.index == 2 and c.files[2].path == "b.lua" and c.focus == "diff")
+  assert(c.cursor == 5 and c.rows[c.cursor].text == "return a + b" and c.offset == 8)
+  assert(c.stale[draft] and c.stale_count == 1 and rex.fs.read(c.store.path) == saved)
+  write("refresh/b.lua", body)
+  review.poll(block)
+  assert(c.cursor == 4 and not c.stale[draft])
+  write("refresh/b.lua", body:gsub("%+", "-"))
+  review.poll(block)
+  assert(c.stale[draft] and c.rows[4].text == "return a - b") -- same size, second line of selection
+  write("refresh/b.lua", body)
+  exec({ "git", "add", "." }, dir)
+  exec({ "git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org", "commit", "-qm", "Snapshot" }, dir)
+  review.poll(block)
+  assert(#c.files == 0 and not c.stale[draft])
+
+  review.load(block, git.selection(git.history(dir), 1, 1))
+  rows = c.rows
+  write("refresh/b.lua", "-- replaced\n")
+  review.poll(block)
+  assert(c.rows == rows and c.stale_count == 1)
+  navigation.show(block, { path = "b.lua", line = 1, explanation = "Read this" })
+  review.poll(block)
+  assert(c.source.explanation == "Read this")
+  write("refresh/b.lua", "-- above\n-- replaced\n")
+  review.poll(block)
+  assert(c.source.cursor == 2 and not c.source.explanation)
+  navigation.back(block)
+  assert(c.rows == rows)
+end
+
 local function test()
   exec({ "git", "init", "-q" }, root)
   assert(#git.history(root) == 0)
@@ -350,6 +420,7 @@ local function test()
   test_navigation()
   test_comments(files)
   test_branch()
+  test_refresh()
 end
 
 local function cleanup(dir)

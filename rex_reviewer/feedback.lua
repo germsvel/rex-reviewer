@@ -1,19 +1,32 @@
 local comments = require "rex_reviewer.comments"
 local drafts = require "rex_reviewer.drafts"
+local staleness = require "rex_reviewer.staleness"
 local feedback = {}
 
 function feedback.reset(c)
   c.notice, c.deleting = nil, nil
 end
 
+function feedback.check(self)
+  local c = self.cache
+  local items = c.store and c.store.items or {}
+  local stale = staleness.check(self.options.root, items)
+  local count = 0
+  for _, draft in ipairs(items) do
+    if stale[draft] then count = count + 1 end
+  end
+  c.stale, c.stale_count = stale, count
+end
+
 function feedback.reload(self)
   local c = self.cache
   local ok, store = pcall(drafts.load, self.options.root)
   if not ok then
-    c.store, c.notice = nil, tostring(store)
+    c.store, c.notice, c.stale, c.stale_count = nil, tostring(store), nil, 0
     return
   end
   c.store = store
+  feedback.check(self)
   c.choice = math.max(1, math.min(c.choice or 1, #store.items))
 end
 
@@ -54,9 +67,11 @@ function feedback.select(self)
   elseif on_code(c) then page.anchor = page.cursor end
 end
 
-local function save(c, items, notice)
+local function save(self, items, notice)
+  local c = self.cache
   local ok, err = pcall(drafts.save, c.store, items)
   if not ok then c.notice = tostring(err); return end
+  feedback.check(self)
   c.choice = math.max(1, math.min(c.choice, #items))
   local page = c.source or c
   page.anchor, c.notice = nil, notice
@@ -64,17 +79,19 @@ end
 
 local function prompt(self, draft, editing)
   local c = self.cache
+  c.prompting = true
   local note = self:input { title = editing and "Edit comment" or "Comment", text = draft.note or "" }
+  c.prompting = nil
   if not note or not note:match("%S") then return end
   local items = { unpack(c.store.items) }
   draft.note = note
   if editing then
     items[c.choice] = draft
-    save(c, items, "Comment updated")
+    save(self, items, "Comment updated")
   else
     items[#items + 1] = draft
     c.choice = #items
-    save(c, items, "Saved · p pending · dd to delete there")
+    save(self, items, "Saved · p pending · dd to delete there")
   end
 end
 
@@ -85,7 +102,10 @@ function feedback.selection(c)
   local path = page.path or c.files[c.index].path
   local draft, err = comments.capture(path, page.rows, page.anchor or page.cursor, page.cursor)
   if not draft then c.notice = err; return end
-  if not c.source then draft.revision = c.scope and c.scope.label end
+  if not c.source then
+    draft.revision = c.scope and c.scope.label
+    if draft.old and not draft.revision then draft.base = c.base end
+  end
   return draft
 end
 
@@ -125,7 +145,7 @@ function feedback.delete(self)
   feedback.reset(c)
   local items = { unpack(c.store.items) }
   table.remove(items, c.choice)
-  save(c, items, "Comment deleted")
+  save(self, items, "Comment deleted")
 end
 
 function feedback.copy(self, all)

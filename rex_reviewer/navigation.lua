@@ -2,26 +2,31 @@ local git = require "rex_reviewer.git"
 local patch = require "rex_reviewer.patch"
 local navigation = {}
 
-local function location(root, args)
+local function location(root, args, previous)
   local first, last = args.line, args.end_line or args.line
   assert(type(first) == "number" and first >= 1 and first % 1 == 0, "Expected a positive line number")
   assert(type(last) == "number" and last >= first and last % 1 == 0, "Invalid end line")
   local text = git.source(root, args.path)
+  if previous and previous.text == text then return previous end
+  local original = text
   if text ~= "" and text:sub(-1) ~= "\n" then text = text .. "\n" end
   local rows = {}
   for line in text:gmatch("([^\n]*)\n") do
     assert(#rows < 20000, "Source exceeds 20,000 lines")
     rows[#rows + 1] = { new = #rows + 1, mark = " ", text = line }
   end
+  if previous and #rows > 0 then
+    first, last = math.min(first, #rows), math.min(last, #rows)
+  end
   assert(last <= #rows, "Range exceeds the end of the file")
-  return { path = args.path, line = first, end_line = last, rows = rows, cursor = first, offset = 0 }
+  return { path = args.path, text = original, line = first, end_line = last, rows = rows, cursor = first, offset = 0 }
 end
 
 -- Leave the diff (including its scope, selection and scroll) intact underneath.
 -- Older jumps keep coordinates, not copies of whole source files.
 local function display(self, source)
   local c = self.cache
-  c.source, c.notice = source, nil
+  c.source, c.notice, c.refresh_error = source, nil, nil
   local step = patch.colorize(source.path, source.rows, "")
   local function paint()
     if c.source ~= source then return end
@@ -77,14 +82,27 @@ function navigation.back(self)
   while #c.jumps > 0 do
     if restore(self, table.remove(c.jumps)) then return end
   end
-  c.source, c.notice = nil, nil
+  c.source, c.notice, c.refresh_error = nil, nil, nil
   self:redraw()
 end
 
-function navigation.refresh(self)
+function navigation.refresh(self, automatic)
   local c = self.cache
-  local ok, err = restore(self, c.source)
-  if not ok then c.notice = err end
+  local old = c.source
+  local ok, source = pcall(location, self.options.root, old, old)
+  if c.source ~= old or (automatic and old.anchor) then return end
+  if not ok then
+    c.refresh_error = "Source unavailable · showing previous version · Ctrl+O back"
+    return
+  end
+  c.refresh_error = nil
+  if old == source then
+    if not automatic then navigation.dismiss(self) end
+    return
+  end
+  source.cursor = patch.relocate(old.rows, old.cursor, source.rows)
+  source.offset = old.offset
+  display(self, source)
 end
 
 return navigation

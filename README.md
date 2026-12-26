@@ -28,7 +28,7 @@ submitting. See the [release sequence](docs/sequences/rex-reviewer.md).
 | `a` (opt-in) | Ask about the selected code and **submit** the question |
 | `j` / `k`, Enter in the picker | Choose and paste without submitting; Esc cancels |
 | Esc | Clear the selection or leave pending comments |
-| `r` | Refresh changes and drafts manually |
+| `r` | Refresh now and reload saved comments |
 | `q` | Close just this reviewer |
 
 The bundled [Lite XL tokenizer](rex_reviewer/vendor/xlcore/README.md) runs in
@@ -91,18 +91,30 @@ Use `j/k`, `v`, `c` or `r` as in the diff. `Ctrl+O` retraces up to 20 previous
 locations, then returns to the original diff and selection. Esc also goes
 back when there's no selection. A failed jump leaves the view intact.
 
+## Automatic refresh
+
+Every two seconds, the reviewer checks uncommitted and branch changes or
+the open worktree source. Commit and range diffs remain pinned. It keeps the
+selected file and horizontal scroll where possible, following the nearest
+matching line or falling back to the same line number. Automatic updates wait
+while you're selecting text, answering a prompt or choosing an agent.
+
 ## Pending comments
 
 Select numbered lines within one hunk. A `*` in the gutter marks a comment's
 first line. Deletions use old line numbers; replacements include both sides.
 Comments keep the original snippet and location even if the diff changes.
-They are not automatically relocated. Copying does not clear them.
+They are not automatically relocated. If the original lines no longer match,
+`p` shows `[stale]` and the marker disappears. Restoring the code clears the
+warning. Historical comments stay tied to their selected commits. Stale
+comments still copy and send with their original snippets; check the warning
+in the agent picker before sending. Copying does not clear comments.
 
 Drafts are plain text JSON, including code snippets, in `rex-reviewer.json`
 under `git rev-parse --absolute-git-dir`. This keeps them out of the diff and
 separate for linked worktrees. Saving uses `mktemp` and an atomic rename.
 Closing the pane or switching branches keeps drafts; removing the worktree's
-Git metadata removes them. Views don't sync live. Reopen pending comments or
+Git metadata removes them. Drafts don't sync live across views. Reopen pending comments or
 press `r` to reload another view's edits.
 
 ## Sending feedback

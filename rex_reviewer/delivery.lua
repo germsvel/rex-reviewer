@@ -19,6 +19,7 @@ local function choose(self, selection)
   if not selection then
     if not c.store or #c.store.items == 0 then c.notice = "No pending comments · r refresh"; return end
     if not unchanged(self) then c.notice = "Drafts changed or unreadable · r refresh"; return end
+    feedback.check(self)
   end
   local result = rex.session.list_blocks {}
   if not result then c.notice = "Cannot list agents"; return end
@@ -59,7 +60,7 @@ local function paste_feedback(self, target, call)
   local sent, reason = agents.deliver(target, c.store.path, self.options.agents, text, call, "feedback")
   if not sent then return reason .. " · drafts kept" end
   if not pcall(drafts.save, c.store, {}) then return "Pasted! Drafts not cleared · check before retrying" end
-  c.choice, c.pending = 1, nil
+  c.choice, c.pending, c.stale, c.stale_count = 1, nil, nil, 0
   return "Pasted, not submitted · " .. target.label
 end
 

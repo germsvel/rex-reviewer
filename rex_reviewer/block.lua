@@ -1,69 +1,9 @@
 local git = require "rex_reviewer.git"
-local patch = require "rex_reviewer.patch"
+local review = require "rex_reviewer.review"
 local view = require "rex_reviewer.view"
 local feedback = require "rex_reviewer.feedback"
 local delivery = require "rex_reviewer.delivery"
 local navigation = require "rex_reviewer.navigation"
-
-local function load_file(self)
-  local c = self.cache
-  local file = c.files[c.index]
-  c.rows, c.cursor, c.offset, c.message = {}, 1, 0, "Loading…"
-  local ok, diff, source = pcall(git.patch, self.options.root, c.base, file)
-  if file ~= c.files[c.index] then return end
-  if not ok or not diff then
-    c.message = ok and source or tostring(diff)
-    self:redraw()
-    return
-  end
-  local rows = patch.parse(diff)
-  c.rows, c.message = rows, nil
-  if rows[2] and (rows[2].old or rows[2].new) then c.cursor = 2 end
-  local step = patch.colorize(file.path, rows, source)
-  local function paint()
-    if c.rows ~= rows then return end
-    if step() then self:after(0.01, paint) end
-    self:redraw()
-  end
-  paint()
-end
-
-local function load_changes(self, scope)
-  local c = self.cache
-  if c.refreshing or c.sending then return end
-  c.refreshing = true
-  feedback.reset(c)
-  local ok, result = pcall(git.changes, self.options.root, scope)
-  if not ok and scope ~= c.scope then
-    -- A failed selection must not replace a working comparison.
-    c.refreshing, c.notice = false, tostring(result)
-    self:redraw()
-    return
-  end
-  feedback.reload(self)
-  if not c.store then c.pending = nil end
-  c.anchor, c.refreshing = nil, false
-  -- A show call may precede the first frame. Initialize the diff underneath it.
-  if ok and c.files then c.source, c.jumps = nil, nil end
-  local previous = c.files and c.files[c.index]
-  c.files, c.rows, c.index, c.cursor, c.offset = {}, {}, 1, 1, 0
-  if not ok then c.message = tostring(result); self:redraw(); return end
-  c.scope, c.against = scope, result.against
-  if c.against then c.override = scope.against end
-  c.files, c.base = result.files, result.base
-  if #c.files == 0 then
-    if c.against then c.message = "No branch changes"
-    elseif scope then c.message = "No changes in selection"
-    else c.message = "No uncommitted changes" end
-    c.focus = "files"
-    self:redraw()
-    return
-  end
-  for i, file in ipairs(c.files) do
-    if previous and file.path == previous.path then c.index = i end
-  end
-  load_file(self)
-end
 
 local function open_history(self)
   local c = self.cache
@@ -98,27 +38,29 @@ local function refresh(self)
     if not c.store then c.pending = nil end
     return navigation.refresh(self)
   end
-  load_changes(self, c.scope)
+  review.load(self, c.scope)
 end
 
 local function uncommitted(self)
-  if not self.cache.pending then load_changes(self, nil) end
+  if not self.cache.pending then review.load(self, nil) end
 end
 
 local function toggle_branch(self)
   local c = self.cache
   if c.pending then return end
-  if c.against then load_changes(self, nil)
-  else load_changes(self, { against = c.override }) end
+  if c.against then review.load(self, nil)
+  else review.load(self, { against = c.override }) end
 end
 
 local function choose_base(self)
   local c = self.cache
   if c.pending or c.refreshing then return end
+  c.prompting = true
   local name = self:input { title = "Base branch (blank: auto)", text = c.override or "" }
+  c.prompting = nil
   if not name then return end
   name = name:match("^%s*(.-)%s*$")
-  load_changes(self, { against = name ~= "" and name or nil })
+  review.load(self, { against = name ~= "" and name or nil })
 end
 
 local function move(self, delta)
@@ -142,10 +84,7 @@ local function move(self, delta)
   if c.refreshing or not c.files or #c.files == 0 then return end
   if c.focus == "files" then
     local index = math.max(1, math.min(#c.files, c.index + delta))
-    if index ~= c.index then
-      c.index = index
-      load_file(self)
-    end
+    if index ~= c.index then review.file(self, index) end
   else
     c.cursor = math.max(1, math.min(#c.rows, c.cursor + delta))
   end
@@ -181,7 +120,7 @@ local function enter(self)
   local history = self.cache.history
   if history then
     self.cache.history = nil
-    return load_changes(self, git.selection(history.entries, history.anchor or history.index, history.index))
+    return review.load(self, git.selection(history.entries, history.anchor or history.index, history.index))
   end
   if self.cache.picker then return delivery.confirm(self, rex.block.call, rex.session.focus_block) end
   switch(self)
@@ -240,7 +179,8 @@ rex.block_type {
     local c = self.cache
     if not c.focus then
       c.focus, c.message = "files", "Loading…"
-      self:after(0, function(block) load_changes(block, nil) end)
+      self:after(0, function(block) review.load(block, nil) end)
+      self:every(2, review.poll)
     end
     c.page = math.max(1, frame.height - 3)
     view.draw(c, frame)

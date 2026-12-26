@@ -131,7 +131,7 @@ function git.changes(root, scope)
   return { files = files, base = base, against = against }
 end
 
-function git.patch(root, base, file)
+function git.patch_text(root, base, file)
   if file.submodule or file.path:sub(-1) == "/" then return nil, "Nested repository" end
   if file.tip then
     if not file.after:match("^0+$") and tonumber(run(root, { "cat-file", "-s", file.after })) > max_bytes then
@@ -161,9 +161,14 @@ function git.patch(root, base, file)
   end
   local _, lines = patch:gsub("\n", "")
   if lines > 20000 then return nil, "Diff exceeds 20,000 lines" end
-  local original = ""
-  if blob and not blob:match("^0+$") then original = run(root, { "cat-file", "blob", blob }) end
-  return patch, original
+  return patch
+end
+
+function git.patch(root, base, file, previous)
+  local text, reason = git.patch_text(root, base, file)
+  if not text or text == previous then return text, reason end
+  if not file.blob or file.blob:match("^0+$") then return text, "" end
+  return text, run(root, { "cat-file", "blob", file.blob })
 end
 
 -- An agent may point outside the current diff, but not outside the worktree
