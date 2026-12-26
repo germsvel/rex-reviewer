@@ -24,7 +24,8 @@ submitting. See the [release sequence](docs/sequences/rex-reviewer.md).
 | `p` | Open or close pending comments across files |
 | `j` / `k`, `e`, `dd` in pending | Choose, edit, or delete a comment (Esc cancels deletion) |
 | `y` / `Y` in pending | Copy one comment / all comments via Rex |
-| `s` | Choose an agent for all pending comments |
+| `s` | Paste pending comments without submitting |
+| `a` (opt-in) | Ask about the selected code and **submit** the question |
 | `j` / `k`, Enter in the picker | Choose and paste without submitting; Esc cancels |
 | Esc | Clear the selection or leave pending comments |
 | `r` | Refresh changes and drafts manually |
@@ -126,6 +127,19 @@ The pending list clears only after Rex acknowledges the bracketed write.
 That confirms queuing, not that the agent read it. If the result is uncertain,
 check the destination before retrying. `p` then `Y` copies the multiline
 version for manual use.
+
+## Asking a question immediately
+
+The sandbox opts into `ask_key = "a"` in `dev.lua`. Omit that option for no
+default binding. Press `a` on a numbered line or visual selection, choose
+a trusted agent with an **empty input prompt**, then press Enter to compose.
+Esc cancels. **Enter in the question field submits immediately** and focuses
+the agent pane. This sends the question, location and selected snippet, not
+pending comments or temporary explanations. It never clears the pending list.
+
+Rex cannot verify that the agent's prompt is empty. If another message is
+already typed or pasted there, submitting will include it. Use `s` instead
+when you want to inspect feedback before submitting it.
 
 ## Run a separate development server
 

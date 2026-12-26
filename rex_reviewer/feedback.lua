@@ -78,8 +78,7 @@ local function prompt(self, draft, editing)
   end
 end
 
-function feedback.add(self)
-  local c = self.cache
+function feedback.selection(c)
   feedback.reset(c)
   if not on_code(c) then return end
   local page = c.source or c
@@ -87,6 +86,13 @@ function feedback.add(self)
   local draft, err = comments.capture(path, page.rows, page.anchor or page.cursor, page.cursor)
   if not draft then c.notice = err; return end
   if not c.source then draft.revision = c.scope and c.scope.label end
+  return draft
+end
+
+function feedback.add(self)
+  local c = self.cache
+  local draft = feedback.selection(c)
+  if not draft then return end
   feedback.reload(self)
   if c.store then prompt(self, draft, false) end
 end

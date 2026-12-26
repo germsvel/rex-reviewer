@@ -369,3 +369,17 @@ session changes, and snapshot cost/coverage for dirty and untracked files.
 Pi's example `git-checkpoint.ts` uses `git stash create` per model turn and
 clears checkpoints at settlement; it doesn't cover untracked files or later
 review. No Pi extension was installed or enabled for this investigation.
+
+## M. Navigation, explanations and immediate questions
+
+On an isolated Unix socket, an explicit `show` call to a reviewer opened
+current worktree source while the shell retained focus. Two Ctrl+O jumps
+restored the previous source cursor and then a visual selection in the diff.
+A four-line range produced four highlighted rows in a VT capture. Pressing
+`x` removed both the highlight and the explanation.
+
+The optional `a` action was tested with the disposable receiver from C, not
+a live coding agent. Selecting lines 1–2 of `experiments/sample.txt` and
+submitting a question produced one bracketed paste, one Return, and focus
+on that receiver. Unlike feedback delivery, this explicitly submits. The
+agent's existing prompt contents are not exposed by Rex.

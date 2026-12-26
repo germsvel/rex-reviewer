@@ -100,7 +100,10 @@ end
 
 local function picker(c, frame)
   local targets, index = c.picker.targets, c.picker.index
-  frame:print(1, 1, accent(" Paste feedback · " .. #c.store.items .. " pending · no submission"))
+  local asking = c.picker.selection ~= nil
+  local title = asking and " Ask about " .. clean(comments.location(c.picker.selection))
+    or " Paste feedback · " .. #c.store.items .. " pending · no submission"
+  frame:print(1, 1, accent(title))
   local top = first(index, #targets, frame.height - 2)
   for i = top, math.min(#targets, top + frame.height - 3) do
     local target = targets[i]
@@ -108,7 +111,8 @@ local function picker(c, frame)
       target.block_id:sub(-6), target.state, target.app, clean(target.label))
     frame:print(1, i - top + 2, (i == index and active or muted)(label))
   end
-  frame:print(1, frame.height, accent(" Enter paste  Esc cancel  j/k choose  r refresh"))
+  local action = asking and "Enter compose question" or "Enter paste"
+  frame:print(1, frame.height, accent(" " .. action .. "  Esc cancel  j/k choose  r refresh"))
 end
 
 local function history_view(c, frame)

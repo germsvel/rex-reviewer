@@ -54,6 +54,12 @@ function comments.batch(drafts)
   return "Review feedback: " .. table.concat(items, "  "):gsub("%c", " ")
 end
 
+function comments.question(selection, question)
+  local text = string.format("Question about %s: %s (code: %s)", comments.location(selection),
+    question, rex.json.encode(selection.snippet))
+  return (text:gsub("%c", " "))
+end
+
 -- Mark only the original starting line, not unrelated text at that number.
 function comments.markers(drafts, path, revision)
   local marks = {}

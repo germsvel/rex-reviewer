@@ -1,6 +1,8 @@
 local agents = require "rex_reviewer.agents"
 local comments = require "rex_reviewer.comments"
 local drafts = require "rex_reviewer.drafts"
+local feedback = require "rex_reviewer.feedback"
+local git = require "rex_reviewer.git"
 local delivery = {}
 
 local function unchanged(self)
@@ -9,36 +11,71 @@ local function unchanged(self)
   return ok and current.path == store.path and current.raw == store.raw
 end
 
-function delivery.choose(self)
+local function choose(self, selection)
   local c = self.cache
   if c.sending or c.refreshing then return end
-  c.picker, c.deleting, c.notice = nil, nil, nil
-  if not c.store or #c.store.items == 0 then c.notice = "No pending comments · r refresh"; return end
-  if not unchanged(self) then c.notice = "Drafts changed or unreadable · r refresh"; return end
+  c.picker = nil
+  feedback.reset(c)
+  if not selection then
+    if not c.store or #c.store.items == 0 then c.notice = "No pending comments · r refresh"; return end
+    if not unchanged(self) then c.notice = "Drafts changed or unreadable · r refresh"; return end
+  end
   local result = rex.session.list_blocks {}
-  if not result then c.notice = "Cannot list agents · drafts kept"; return end
-  local targets = agents.list(c.store.path, self.options.agents, result.blocks, rex.block.call)
-  if #targets == 0 then c.notice = "No agents in this worktree · drafts kept"; return end
-  c.picker = { targets = targets, index = 1 }
+  if not result then c.notice = "Cannot list agents"; return end
+  local path = selection and git.draft_path(self.options.root) or c.store.path
+  local targets = agents.list(path, self.options.agents, result.blocks, rex.block.call)
+  if #targets == 0 then c.notice = "No agents in this worktree"; return end
+  c.picker = { targets = targets, index = 1, selection = selection, path = path }
 end
 
-function delivery.confirm(self, call)
+function delivery.choose(self)
+  choose(self, nil)
+end
+
+function delivery.ask(self)
+  local selection = feedback.selection(self.cache)
+  if selection then choose(self, selection) end
+end
+
+function delivery.refresh(self)
+  choose(self, self.cache.picker.selection)
+end
+
+local function submit_question(self, picker, target, call, focus)
+  local question = self:input { title = "Submit question to " .. target.label }
+  if not question or not question:match("%S") then return end
+  local text = comments.question(picker.selection, question)
+  local sent, reason = agents.deliver(target, picker.path, self.options.agents, text, call, "question")
+  if not sent then return reason end
+  local ok, result = pcall(focus, { block_id = target.block_id })
+  if not ok or not result then return "Question submitted · could not focus agent" end
+  return "Question submitted · " .. target.label
+end
+
+local function paste_feedback(self, target, call)
   local c = self.cache
-  local target = c.picker.targets[c.picker.index]
-  c.picker = nil
-  if not unchanged(self) then c.notice = "Drafts changed or unreadable · r refresh"; return end
+  if not unchanged(self) then return "Drafts changed or unreadable · r refresh" end
   local text = comments.batch(c.store.items)
-  c.sending = true
-  local ok, sent, reason = pcall(agents.paste, target, c.store.path, self.options.agents, text, call)
-  if not ok or not sent then
-    c.notice = (reason or "Check agent: delivery failed") .. " · drafts kept"
-  elseif pcall(drafts.save, c.store, {}) then
-    c.choice, c.pending = 1, nil
-    c.notice = "Pasted, not submitted · " .. target.label
+  local sent, reason = agents.deliver(target, c.store.path, self.options.agents, text, call, "feedback")
+  if not sent then return reason .. " · drafts kept" end
+  if not pcall(drafts.save, c.store, {}) then return "Pasted! Drafts not cleared · check before retrying" end
+  c.choice, c.pending = 1, nil
+  return "Pasted, not submitted · " .. target.label
+end
+
+function delivery.confirm(self, call, focus)
+  local c = self.cache
+  local picker = c.picker
+  local target = picker.targets[picker.index]
+  c.picker, c.sending = nil, true
+  local ok, notice
+  if picker.selection then
+    ok, notice = pcall(submit_question, self, picker, target, call, focus)
   else
-    c.notice = "Pasted! Drafts not cleared · check before retrying"
+    ok, notice = pcall(paste_feedback, self, target, call)
   end
-  c.sending = nil
+  if not ok then notice = "Check agent: delivery failed · drafts kept" end
+  c.notice, c.sending = notice, nil
   self:redraw()
 end
 

@@ -57,7 +57,7 @@ function agents.list(path, extra, blocks, call)
   return targets
 end
 
-function agents.paste(target, path, extra, text, call)
+function agents.deliver(target, path, extra, text, call, mode)
   -- Finish the Git subprocess before rechecking the live terminal.
   if git.draft_path(target.cwd) ~= path then return nil, "Agent worktree changed" end
   local now = identify(target, extra, call)
@@ -72,14 +72,16 @@ function agents.paste(target, path, extra, text, call)
     if mode.name == "bracketed_paste" then bracketed = mode.set end
   end
   if not bracketed then return nil, "Bracketed paste unavailable" end
-  -- Rex can fall back to unbracketed input after the check. Never give that
-  -- fallback a newline, control character, or Enter key to submit.
+  -- Only an explicit question can add a submission key. Keep the text on
+  -- one physical line even if the terminal changes modes during the call.
+  assert(mode == "feedback" or mode == "question")
   assert(text ~= "" and not text:find("%c"))
-  local receipt = call(terminal, "input", {
-    block_id = target.block_id, parts = { { paste = text } },
-  })
-  -- Two six-byte bracket markers. Never retry an ambiguous write.
-  if not receipt or receipt.bytes_written ~= #text + 12 then return nil, "Check agent: paste uncertain" end
+  local parts = { { paste = text } }
+  if mode == "question" then parts[2] = { key = "enter" } end
+  local receipt = call(terminal, "input", { block_id = target.block_id, parts = parts })
+  -- Two six-byte bracket markers and, for a question, one Return.
+  local expected = #text + 12 + (mode == "question" and 1 or 0)
+  if not receipt or receipt.bytes_written ~= expected then return nil, "Check agent: delivery uncertain" end
   return true
 end
 

@@ -49,11 +49,16 @@ local function test_delivery(block)
     { block_id = "remote", creator_name = terminal, placement = "placed", host = "remote" },
   }
   local bracketed, acknowledged, writes = true, false, 0
+  local submitted, focused
   local function call(creator, method, args)
     assert(creator == terminal and args.block_id == "agent")
     if method == "program_status" then return { records = { record } } end
     if method == "process" then return { foreground = proc } end
     if method == "modes" then return { modes = { { name = "bracketed_paste", set = bracketed } } } end
+    if #args.parts == 2 then
+      submitted = args.parts
+      return { bytes_written = #args.parts[1].paste + 13 }
+    end
     writes = writes + 1
     assert(method == "input" and #args.parts == 1)
     local part = args.parts[1]
@@ -85,9 +90,25 @@ local function test_delivery(block)
   assert(writes == 0 and #drafts.load(root).items == 1)
   drafts.save(other, c.store.items)
   c.store = drafts.load(root)
+  local function ask(answer)
+    block.answer = answer
+    c.picker = { targets = targets, index = 1, path = c.store.path,
+      selection = { path = "other.lua", new = 5, new_end = 6, snippet = " a\n b" } }
+    delivery.confirm(block, call, function(args) focused = args.block_id; return {} end)
+  end
+  local raw = c.store.raw
+  ask(nil)
+  assert(not submitted and not focused)
   record.state = "blocked"
+  ask("Explain this")
+  assert(not submitted and not focused)
   attempt(2, 0)
   record.state = "done"
+  ask("Explain this")
+  assert(focused == "agent" and submitted[2].key == "enter")
+  assert(submitted[1].paste == 'Question about other.lua:5-6: Explain this (code: " a\\n b")')
+  assert(c.store.raw == raw and drafts.load(root).raw == raw)
+  submitted, focused = nil, nil
   proc.pid, record.owner.pid = 43, 43
   attempt(2, 0)
   proc.pid, record.owner.pid = 42, 42
@@ -99,6 +120,7 @@ local function test_delivery(block)
   attempt(2, 1) -- no receipt, no automatic retry
   acknowledged = true
   attempt(0, 2)
+  assert(not submitted and not focused)
 end
 
 local function test_comments(files)

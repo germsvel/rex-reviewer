@@ -90,7 +90,7 @@ end
 
 local function refresh(self)
   local c = self.cache
-  if c.picker then return delivery.choose(self) end
+  if c.picker then return delivery.refresh(self) end
   if c.history then return open_history(self) end
   if c.source then
     feedback.reset(c)
@@ -183,7 +183,7 @@ local function enter(self)
     self.cache.history = nil
     return load_changes(self, git.selection(history.entries, history.anchor or history.index, history.index))
   end
-  if self.cache.picker then return delivery.confirm(self, rex.block.call) end
+  if self.cache.picker then return delivery.confirm(self, rex.block.call, rex.session.focus_block) end
   switch(self)
 end
 
@@ -216,6 +216,7 @@ rex.block_type {
     branch = { title = "Toggle Branch / Uncommitted", keys = "b", run = review_only(toggle_branch) },
     base = { title = "Set Base Branch", keys = "shift+b", run = review_only(choose_base) },
     send = { title = "Choose Agent for Feedback", keys = "s", run = review_only(delivery.choose) },
+    ask = { title = "Ask Agent About Selection", run = review_only(delivery.ask) },
     enter = { title = "Switch View or Paste to Agent", keys = "enter", run = enter },
     select_range = { title = "Select Range", keys = "v", run = select_range },
     comment = { title = "Comment on Code", keys = "c", run = review_only(feedback.add) },
