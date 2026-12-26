@@ -93,3 +93,78 @@ status observation all worked without an extra service. Reconsider a helper
 after measuring large patches, syntax highlighting and worktree snapshots.
 The highest-risk integration is still identifying a safe destination and an
 accurate turn boundary with real agents, not rendering the diff.
+
+## E–G. Workspace, editor and native actions
+
+The [second probe](experiments/init.lua) is independent of the diff viewer.
+We tested the server and CLI headlessly, not the Mac palette or visual layout.
+From the checkout root use a **fresh** local socket and local state (not your
+everyday server). Requires Git and Neovim on the login shell's PATH.
+
+```sh
+mkdir -p .rex-state
+socket="unix://$PWD/.rex-state/placement.sock"
+probe() { rex -S "$socket" --autostart=false "$@"; }
+rex -S "$socket" server start --state-dir "$PWD/.rex-state/placement" --config "$PWD/experiments/init.lua"
+probe server status
+probe new placement -c "$PWD/experiments"
+probe block ls -s placement
+# Substitute IDs from block ls for SHELL_ID and VIEW_ID.
+probe do -s placement -b SHELL_ID open_review
+probe block ls -s placement
+probe keymap
+probe actions
+probe block call -s placement -b VIEW_ID resize '{"columns":80,"rows":12}'
+probe block call -s placement -b VIEW_ID show '{"line":2}'
+probe block call -s placement -b VIEW_ID format
+probe send-key -s placement -b VIEW_ID i
+probe block ls -s placement
+```
+
+Edit only the fixture, save and quit Neovim. Inspect the blocks and reviewer
+format again. Stop the disposable instance with `probe server stop` after
+checking its listener and sessions. Stopping it ends programs on that server.
+
+### E. Workspace
+
+The action got the invoking terminal from `ctx.block_id`. Its foreground
+process was in `experiments/`; Git resolved the checkout root, passed as
+`self.options.root`. Use `anchor_id` and `side` for a split, not both
+`anchor_id` and `window_id`. Focus moved to the new block. The server accepts
+horizontal or vertical, not the Mac client's Best Fit. A pixel aspect ratio
+heuristic split right at 80×24 and below at 35×55 with default cell metrics.
+This tests local terminal CWD, not a remote host or an agent using a different
+worktree than its foreground process.
+
+`session.detach_block` hid the view without killing it. `session.move_block`
+placed it beside the original terminal again with its ID and contents intact.
+Use this for a toggle, not as durable storage. The probe always opens a new
+view; lookup, reuse and synchronization are still product work.
+
+### F. Editor round-trip
+
+`i` creates a background tab with Neovim at the selected line, keeps the
+terminal after exit and swaps its block with the reviewer. The reviewer lives
+in the temporary tab during editing. A short `self:after` poll observes
+`process.last_exit`. On normal exit we swap back, focus the reviewer, close
+only the finished terminal by ID and reread the sample. We verified line 2
+in Neovim, saved a change, and saw refreshed text at line 2 with the same
+reviewer ID, original tab and no extra pane or tab left. No Remote Control.
+
+Not production-ready: only the three-line fixture and clean Neovim. Handle
+launch failure, closing/moving panes, focus changes and reload during an edit
+before shipping. Avoid refocusing if the user has gone elsewhere.
+
+### G. Native commands
+
+- `rex.action` + `rex.bind` registered the opening shortcut. `rex actions`
+  listed the named action and titled block methods. Verify discoverability
+  and key conflicts in the actual Mac palette separately.
+- The block method's default key is g. The config overrides it with z.
+  `rex keymap` scoped z to dev.reviewprobe; sending z selected line 1.
+- `block call ... show '{"line":3}'` displayed “Three” while the shell kept
+  focus. This is enough for agent-directed navigation without submitting
+  terminal input. The action form `rex do ... dev.reviewprobe.show line=3`
+  rejected arguments on this build. Use typed method args and block call.
+- After changing the method schema, a pre-existing block still advertised
+  old methods after reload. Recreate the probe block before testing new APIs.
