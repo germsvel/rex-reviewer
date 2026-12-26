@@ -15,7 +15,9 @@ submitting. See the [release sequence](docs/sequences/rex-reviewer.md).
 | `j` / `k`, arrows, Page Up / Down | Move through files or diff lines |
 | Enter or Tab | Switch between files and diff (one at a time below 62 columns) |
 | `h` / `l` or left / right | Pan long diff lines |
-| `b` | Toggle between uncommitted changes and the whole branch |
+| `u` | Review uncommitted changes |
+| `b` | Review the whole branch; press again to return to local edits |
+| `g` | Browse commits; Enter reviews one, `v` starts an inclusive range |
 | `Shift+B` | Set the base branch; submit an empty field for automatic detection |
 | `v` | Start or clear a line selection in the diff; extend with `j` / `k` |
 | `c` | Comment on the current line or selection; Enter saves, Esc cancels |
@@ -47,6 +49,21 @@ or `master`. The reviewer doesn't fetch. Use `Shift+B` to enter a local or
 remote-tracking branch such as `release` or `upstream/trunk`. The override
 stays in this view across toggles. Press `r` after a commit or fetch to
 recompute the comparison.
+
+## Commit review
+
+Press `g` for the current branch's first-parent history, newest first. Use
+`j/k` or Page Up / Down, then Enter to review one commit. For a range, press
+`v` at one end, move to the other end, then press Enter. Esc cancels.
+
+The diff runs from the oldest selected commit's first parent to the newest
+selected commit. Both endpoints are included. A merge shows what it added
+relative to its first parent. The initial commit compares against an empty
+tree. Local edits and untracked files are excluded.
+
+Press `r` in the picker for new commits. In the diff, `r` keeps the selected
+commits fixed. Historical comments include their revision labels in pending
+feedback, copied text and agent pastes.
 
 ## Pending comments
 

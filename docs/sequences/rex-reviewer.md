@@ -8,7 +8,7 @@ flowchart LR
   S2["2. Comment on code"]
   S3["3. Send feedback"]
   S4["4. Review the branch"]
-  S5["5. Review the last turn"]
+  S5["5. Review commits"]
   S6["6. Show code from an agent"]
   S7["7. Explain code in context"]
   S8["8. Ask about a selection"]
@@ -18,12 +18,11 @@ flowchart LR
   S12["12. Resume a review"]
   S13["13. Edit and return"]
   S14["14. Find files and code"]
-  S15["15. Review commits"]
-  S16["16. Review what changed since"]
+  S15["15. Review what changed since"]
   S1 --> S2
   S2 --> S3
   S1 --> S4
-  S3 --> S5
+  S4 --> S5
   S1 --> S6
   S6 --> S7
   S3 --> S8
@@ -35,9 +34,8 @@ flowchart LR
   S9 --> S12
   S11 --> S13
   S11 --> S14
-  S4 --> S15
-  S9 --> S16
-  S12 --> S16
+  S9 --> S15
+  S12 --> S15
 ```
 
 ## Milestone 1 — Review and send feedback
@@ -66,11 +64,11 @@ Switch between uncommitted and branch changes with automatic base detection and 
 
 Builds on: Slice 1
 
-### Slice 5 — Review the last turn
+### Slice 5 — Review commits
 
-Choose an agent and inspect worktree changes since its latest turn began without requiring a commit or continuous UI refresh.
+Select a commit or an inclusive range and review its changes without local edits.
 
-Builds on: Slice 3
+Builds on: Slice 4
 
 ## Milestone 2 — Native agent collaboration
 
@@ -132,14 +130,12 @@ Browse files, fuzzy-find by name and search the worktree to investigate related 
 
 Builds on: Slice 11
 
-### Slice 15 — Review commits
-
-Select a commit or range and review its changes.
-
-Builds on: Slice 4
-
-### Slice 16 — Review what changed since
+### Slice 15 — Review what changed since
 
 Mark files reviewed and inspect later changes separately from the full diff.
 
 Builds on: Slice 9, Slice 12
+
+## Deferred
+
+Last-turn review is deferred. Revisit it after using Git-based review in daily work; keep it independent of any particular agent.

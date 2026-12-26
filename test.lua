@@ -164,6 +164,46 @@ local function test_comments(files)
   assert(rex.fs.read(c.store.path) == "invalid")
 end
 
+local function test_history(dir)
+  local history = git.history(dir)
+  assert(#history == 2 and history[1].subject == "Feature")
+  assert(history[2].subject == "Common ancestor")
+  local single = git.selection(history, 1, 1)
+  local changes = git.changes(dir, single)
+  assert(#changes.files == 2 and changes.files[2].path == "committed")
+  assert(changes.base == history[2].id and changes.files[1].status == "M")
+  local diff, original = git.patch(dir, changes.base, changes.files[1])
+  assert(original == "return 1\n" and diff:find("+return 2", 1, true))
+  assert(not diff:find("return 3", 1, true))
+
+  local initial = git.changes(dir, git.selection(history, 2, 2))
+  assert(#initial.files == 1 and initial.files[1].status == "A")
+  local range = git.selection(history, 2, 1)
+  assert(range.label == git.selection(history, 1, 2).label)
+  local both = git.changes(dir, range)
+  assert(#both.files == 2 and both.files[1].status == "A")
+  local combined, before = git.patch(dir, both.base, both.files[1])
+  assert(before == "" and combined:find("+return 2", 1, true))
+
+  local comments = require "rex_reviewer.comments"
+  local item = { path = "code.lua", revision = range.label, new = 1, new_end = 1,
+    snippet = "+return 2", note = "Why?" }
+  assert(comments.batch({ item }):find(range.label, 1, true))
+  assert(not next(comments.markers({ item }, item.path)))
+  assert(next(comments.markers({ item }, item.path, range.label)))
+
+  -- The selected range stays fixed even after the working tree is committed.
+  exec({ "git", "add", "." }, dir)
+  exec({ "git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org", "commit", "-qm", "Later" }, dir)
+  assert(#git.changes(dir, range).files == 2)
+  assert(git.history(dir)[1].subject == "Later")
+  exec({ "git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org", "merge", "-q", "--no-edit", "trunk" }, dir)
+  local merged = git.history(dir)
+  assert(#merged == 4 and merged[2].subject == "Later")
+  local merge = git.changes(dir, git.selection(merged, 1, 1))
+  assert(#merge.files == 1 and merge.files[1].path == "upstream")
+end
+
 local function test_branch()
   local dir = root .. "/branch"
   exec({ "git", "init", "-q", "-b", "trunk", dir }, root)
@@ -206,10 +246,12 @@ local function test_branch()
   assert(git.changes(dir, { against = "refs/heads/origin/trunk" }).base == local_changes.base)
   assert(not pcall(git.changes, dir, { against = "main~1" }))
   assert(not pcall(git.changes, dir, { against = "--help" }))
+  test_history(dir)
 end
 
 local function test()
   exec({ "git", "init", "-q" }, root)
+  assert(#git.history(root) == 0)
   assert(#git.changes(root).files == 0)
   local context = "--[[\n1\n2\n3\n4\n5\n"
   local tail = "\n]]\n" .. ("-- gap\n"):rep(10)

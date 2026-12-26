@@ -111,9 +111,30 @@ local function picker(c, frame)
   frame:print(1, frame.height, accent(" Enter paste  Esc cancel  j/k choose  r refresh"))
 end
 
+local function history_view(c, frame)
+  local history = c.history
+  local index, entries = history.index, history.entries
+  local anchor = history.anchor or index
+  local low, high = math.min(anchor, index), math.max(anchor, index)
+  local title = " Commits · first parent"
+  if history.anchor then title = string.format(" %d selected · inclusive range", high - low + 1) end
+  frame:print(1, 1, accent(title))
+  local top = first(index, #entries, frame.height - 2)
+  for i = top, math.min(#entries, top + frame.height - 3) do
+    local entry = entries[i]
+    local selected = i >= low and i <= high
+    local marker = i == index and "> " or (selected and "* " or "  ")
+    local date = frame.width >= 52 and (entry.date .. "  ") or ""
+    local label = marker .. entry.id:sub(1, 8) .. "  " .. date .. clean(entry.subject)
+    frame:print(1, i - top + 2, (selected and active or muted)(label))
+  end
+  frame:print(1, frame.height, accent(" " .. clean(c.notice or "Enter review  v range  Esc back  j/k move  r refresh")))
+end
+
 function view.draw(c, frame)
   local w, h = frame.width, frame.height
   if w < 18 or h < 4 then frame:print(1, 1, "Enlarge reviewer"); return end
+  if c.history then return history_view(c, frame) end
   if c.picker then return picker(c, frame) end
   if c.pending then return pending(c, frame) end
   local drafts = c.store and c.store.items or {}
@@ -121,11 +142,14 @@ function view.draw(c, frame)
   local browsing = c.focus == "files"
   local sidebar = math.min(42, math.floor(w * 0.32))
   if w < 62 then sidebar = browsing and #files > 0 and w or 0 end
-  local scope = c.against and ("Branch vs " .. clean(c.against)) or "Uncommitted"
+  local revision = c.scope and c.scope.label
+  local scope = revision or (c.against and ("Branch vs " .. clean(c.against)) or "Uncommitted")
   if sidebar > 0 then
     local title = string.format(" %s · %d", scope, #files)
     if rex.text.width(title) >= sidebar then
-      title = c.against and (" Branch …" .. rex.text.truncate_left(scope, sidebar - 10)) or " Uncommitted"
+      if revision then title = " " .. revision:gsub(" through ", "…")
+      elseif c.against then title = " Branch …" .. rex.text.truncate_left(scope, sidebar - 10)
+      else title = " Uncommitted" end
     end
     frame:print(1, 1, (browsing and accent or muted)(title))
     local top = first(c.index or 1, #files, h - 2)
@@ -151,21 +175,25 @@ function view.draw(c, frame)
       frame:print(x, 3, muted(" " .. clean(c.message)))
     else
       local top = first(c.cursor, #rows, h - 2)
-      local marks = comments.markers(drafts, current.path)
+      local marks = comments.markers(drafts, current.path, revision)
       for i = top, math.min(#rows, top + h - 3) do
         local selected = c.anchor and i >= math.min(c.anchor, c.cursor) and i <= math.max(c.anchor, c.cursor)
         draw_line(frame, rows[i], x, i - top + 2, c.offset, not browsing and i == c.cursor, selected, marks)
       end
     end
   end
-  local help = browsing and "j/k files  Enter diff" or "j/k lines  v range  c comment  Tab files"
-  if w < 86 then help = browsing and "Enter diff" or "v range  c comment" end
-  if c.anchor then help = "VISUAL  c comment  Esc cancel" end
-  local toggle = c.branch and "b local" or "b branch"
-  if w < 62 then
-    help = help .. "  " .. toggle .. "  B base  p pending"
+  local help = browsing and "Enter diff" or "v range  c comment"
+  local scopes = "g commits  " .. (revision and "u local  b branch" or (c.against and "u local" or "b branch"))
+  if c.anchor then
+    help = "VISUAL  c comment  Esc cancel"
+  elseif w < 62 then
+    help = help .. "  " .. scopes .. "  p pending"
   else
-    help = toggle .. "  B base  p pending (" .. #drafts .. ")  s send  " .. help .. "  r refresh  q quit"
+    if w >= 112 then help = browsing and "j/k files  Enter diff" or "j/k lines  v range  c comment  Tab files" end
+    local actions = "p pending (" .. #drafts .. ")  s send"
+    help = scopes .. "  B base  " .. actions .. "  " .. help
+    if #help + 12 < w then help = help .. "  r refresh" end
+    if #help + 9 < w then help = help .. "  q quit" end
   end
   frame:print(1, h, accent(" " .. clean(c.notice or help)))
 end

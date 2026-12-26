@@ -27,14 +27,14 @@ local function load_file(self)
   paint()
 end
 
-local function load_changes(self, branch)
+local function load_changes(self, scope)
   local c = self.cache
   if c.refreshing or c.sending then return end
   c.refreshing = true
   feedback.reset(c)
-  local ok, result = pcall(git.changes, self.options.root, branch)
-  if not ok and branch ~= c.branch then
-    -- A bad override must not replace a working comparison.
+  local ok, result = pcall(git.changes, self.options.root, scope)
+  if not ok and scope ~= c.scope then
+    -- A failed selection must not replace a working comparison.
     c.refreshing, c.notice = false, tostring(result)
     self:redraw()
     return
@@ -45,11 +45,13 @@ local function load_changes(self, branch)
   local previous = c.files and c.files[c.index]
   c.files, c.rows, c.index, c.cursor, c.offset = {}, {}, 1, 1, 0
   if not ok then c.message = tostring(result); self:redraw(); return end
-  c.branch, c.against = branch, result.against
-  if branch then c.override = branch.against end
+  c.scope, c.against = scope, result.against
+  if c.against then c.override = scope.against end
   c.files, c.base = result.files, result.base
   if #c.files == 0 then
-    c.message = branch and "No branch changes" or "No uncommitted changes"
+    if c.against then c.message = "No branch changes"
+    elseif scope then c.message = "No changes in selection"
+    else c.message = "No uncommitted changes" end
     c.focus = "files"
     self:redraw()
     return
@@ -60,16 +62,44 @@ local function load_changes(self, branch)
   load_file(self)
 end
 
+local function open_history(self)
+  local c = self.cache
+  if c.pending or c.refreshing then return end
+  feedback.reset(c)
+  local ok, entries, more = pcall(git.history, self.options.root)
+  if not ok then c.notice = tostring(entries); return end
+  if #entries == 0 then c.notice = "No commits yet"; return end
+  c.history = { entries = entries, more = more, index = 1 }
+end
+
+local function move_history(self, delta)
+  local c = self.cache
+  local history = c.history
+  local index = math.max(1, history.index + delta)
+  if index > #history.entries and history.more then
+    local ok, entries, more = pcall(git.history, self.options.root, history.more)
+    if not ok then c.notice = tostring(entries); return end
+    for _, entry in ipairs(entries) do history.entries[#history.entries + 1] = entry end
+    history.more = more
+  end
+  history.index = math.min(index, #history.entries)
+end
+
 local function refresh(self)
   local c = self.cache
   if c.picker then return delivery.choose(self) end
-  load_changes(self, c.branch)
+  if c.history then return open_history(self) end
+  load_changes(self, c.scope)
+end
+
+local function uncommitted(self)
+  if not self.cache.pending then load_changes(self, nil) end
 end
 
 local function toggle_branch(self)
   local c = self.cache
   if c.pending then return end
-  if c.branch then load_changes(self, nil)
+  if c.against then load_changes(self, nil)
   else load_changes(self, { against = c.override }) end
 end
 
@@ -85,6 +115,7 @@ end
 local function move(self, delta)
   local c = self.cache
   feedback.reset(c)
+  if c.history then return move_history(self, delta) end
   if c.picker then
     local picker = c.picker
     picker.index = math.max(1, math.min(#picker.targets, picker.index + delta))
@@ -108,7 +139,7 @@ end
 
 local function switch(self)
   local c = self.cache
-  if c.picker or c.sending then return end
+  if c.history or c.picker or c.sending then return end
   if c.pending then return feedback.pending(self) end
   feedback.cancel(self)
   if c.files and #c.files > 0 then c.focus = c.focus == "files" and "diff" or "files" end
@@ -117,22 +148,37 @@ end
 local function scroll(self, delta)
   local c = self.cache
   feedback.reset(c)
-  if not c.picker and not c.pending and c.focus == "diff" then c.offset = math.max(0, c.offset + delta) end
+  if not c.history and not c.picker and not c.pending and c.focus == "diff" then c.offset = math.max(0, c.offset + delta) end
+end
+
+local function select_range(self)
+  local history = self.cache.history
+  if history then
+    if history.anchor then history.anchor = nil else history.anchor = history.index end
+  elseif not self.cache.picker and not self.cache.sending then
+    feedback.select(self)
+  end
 end
 
 local function enter(self)
+  local history = self.cache.history
+  if history then
+    self.cache.history = nil
+    return load_changes(self, git.selection(history.entries, history.anchor or history.index, history.index))
+  end
   if self.cache.picker then return delivery.confirm(self, rex.block.call) end
   switch(self)
 end
 
 local function cancel(self)
+  if self.cache.history then self.cache.history = nil; return end
   if self.cache.picker then self.cache.picker = nil; return end
   feedback.cancel(self)
 end
 
 local function review_only(action)
   return function(self)
-    if not self.cache.picker and not self.cache.sending then action(self) end
+    if not self.cache.history and not self.cache.picker and not self.cache.sending then action(self) end
   end
 end
 
@@ -140,11 +186,13 @@ rex.block_type {
   name = "dev.rexreviewer.changes",
   title = "Review Changes",
   methods = {
+    commits = { title = "Review Commits", keys = "g", run = review_only(open_history) },
+    uncommitted = { title = "Review Uncommitted Changes", keys = "u", run = review_only(uncommitted) },
     branch = { title = "Toggle Branch / Uncommitted", keys = "b", run = review_only(toggle_branch) },
     base = { title = "Set Base Branch", keys = "shift+b", run = review_only(choose_base) },
-    send = { title = "Choose Agent for Feedback", keys = "s", run = delivery.choose },
+    send = { title = "Choose Agent for Feedback", keys = "s", run = review_only(delivery.choose) },
     enter = { title = "Switch View or Paste to Agent", keys = "enter", run = enter },
-    select_range = { title = "Select Range", keys = "v", run = review_only(feedback.select) },
+    select_range = { title = "Select Range", keys = "v", run = select_range },
     comment = { title = "Comment on Code", keys = "c", run = review_only(feedback.add) },
     pending = { title = "Pending Comments", keys = "p", run = review_only(feedback.pending) },
     edit_comment = { title = "Edit Comment", keys = "e", run = review_only(feedback.edit) },

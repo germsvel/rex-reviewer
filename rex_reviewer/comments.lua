@@ -31,7 +31,8 @@ function comments.location(draft)
     local label = draft.old and "new " or ""
     refs[#refs + 1] = label .. range(draft.new, draft.new_end)
   end
-  return draft.path .. ":" .. table.concat(refs, ", ")
+  local prefix = draft.revision and ("[" .. draft.revision .. "] ") or ""
+  return prefix .. draft.path .. ":" .. table.concat(refs, ", ")
 end
 
 function comments.format(drafts)
@@ -54,10 +55,10 @@ function comments.batch(drafts)
 end
 
 -- Mark only the original starting line, not unrelated text at that number.
-function comments.markers(drafts, path)
+function comments.markers(drafts, path, revision)
   local marks = {}
   for _, draft in ipairs(drafts) do
-    if draft.path == path then
+    if draft.path == path and draft.revision == revision then
       local first = draft.snippet:match("^[^\n]+")
       local number = first:sub(1, 1) == "-" and draft.old or draft.new
       marks[number .. ":" .. first] = true

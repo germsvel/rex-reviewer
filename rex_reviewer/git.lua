@@ -61,29 +61,71 @@ local function branch_base(root, head, override)
   return base, name
 end
 
--- A branch scope includes committed work and the same local edits as the
--- default scope. Pin the merge base for both the file list and lazy patches.
-function git.changes(root, branch)
-  local base = run(root, { "rev-parse", "--verify", "--quiet", "HEAD" }, 1):match("%x+")
-  local against
-  if branch then
-    base, against = branch_base(root, base, branch.against)
-  elseif not base then
-    -- Git recognizes the empty tree without writing an object, including in SHA-256 repos.
-    base = run(root, { "hash-object", "-t", "tree", "--stdin" }):match("%x+")
+local function head(root)
+  return run(root, { "rev-parse", "--verify", "--quiet", "HEAD" }, 1):match("%x+")
+end
+
+local function empty_tree(root)
+  return run(root, { "hash-object", "-t", "tree", "--stdin" }):match("%x+")
+end
+
+-- Follow the first parent so neighboring rows always form a linear range.
+-- Pin the next page to a commit, even if HEAD moves while browsing.
+function git.history(root, start)
+  start = start or head(root)
+  if not start then return {} end
+  local log = run(root, { "log", "--first-parent", "--no-show-signature", "-101", "--format=%H%x09%as%x09%s", start, "--" })
+  local entries = {}
+  for line in log:gmatch("[^\n]+") do
+    local id, date, subject = line:match("^(%x+)\t([^\t]*)\t(.*)$")
+    assert(id, "Unexpected Git log entry")
+    if #entries == 100 then return entries, id end
+    entries[#entries + 1] = { id = id, date = date, subject = subject }
   end
+  return entries
+end
+
+function git.selection(entries, anchor, cursor)
+  local newest = entries[math.min(anchor, cursor)].id
+  local oldest = entries[math.max(anchor, cursor)].id
+  local label = newest:sub(1, 8)
+  if oldest ~= newest then label = oldest:sub(1, 8) .. " through " .. label end
+  return { oldest = oldest, tip = newest, label = label }
+end
+
+local function comparison(root, scope)
+  if scope and scope.tip then
+    -- Read the actual first parent: a shallow boundary is not a root commit.
+    local commit = run(root, { "cat-file", "commit", scope.oldest })
+    local parent = commit:match("^tree %x+\nparent (%x+)\n")
+    return parent or empty_tree(root), scope.tip
+  end
+  if scope then
+    local base, against = branch_base(root, head(root), scope.against)
+    return base, nil, against
+  end
+  return head(root) or empty_tree(root)
+end
+
+function git.changes(root, scope)
+  local base, tip, against = comparison(root, scope)
   local files = {}
-  local raw = run(root, { "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--raw", "--no-abbrev", "-z", base, "--" })
+  local args = { "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--raw", "--no-abbrev", "-z", base }
+  if tip then args[#args + 1] = tip end
+  args[#args + 1] = "--"
+  local raw = run(root, args)
   local fields = raw:gmatch("[^%z]+")
   for header in fields do
-    local mode, target, blob, status = header:match("^:(%d+) (%d+) (%x+) %x+ (%u)")
+    local mode, target, blob, after, status = header:match("^:(%d+) (%d+) (%x+) (%x+) (%u)")
     assert(status, "Unexpected Git status: " .. header)
-    files[#files + 1] = { path = fields(), status = status, blob = blob,
+    files[#files + 1] = { path = fields(), status = status, blob = blob, tip = tip, after = after,
       submodule = mode == "160000" or target == "160000" }
   end
-  local others = run(root, { "ls-files", "--others", "--exclude-standard", "-z" })
-  for path in others:gmatch("[^%z]+") do
-    files[#files + 1] = { path = path, status = "?" }
+  if not tip then
+    local others = run(root, { "ls-files", "--others", "--exclude-standard", "-z" })
+    for path in others:gmatch("[^%z]+") do
+      files[#files + 1] = { path = path, status = "?" }
+    end
   end
   table.sort(files, function(a, b) return a.path < b.path end)
   return { files = files, base = base, against = against }
@@ -91,9 +133,15 @@ end
 
 function git.patch(root, base, file)
   if file.submodule or file.path:sub(-1) == "/" then return nil, "Nested repository" end
-  local stat = rex.fs.stat(root .. "/" .. file.path)
-  if stat and stat.kind == "directory" then return nil, "Directory or nested repository" end
-  if stat and stat.size > max_bytes then return nil, "File exceeds 1 MiB" end
+  if file.tip then
+    if not file.after:match("^0+$") and tonumber(run(root, { "cat-file", "-s", file.after })) > max_bytes then
+      return nil, "File exceeds 1 MiB"
+    end
+  else
+    local stat = rex.fs.stat(root .. "/" .. file.path)
+    if stat and stat.kind == "directory" then return nil, "Directory or nested repository" end
+    if stat and stat.size > max_bytes then return nil, "File exceeds 1 MiB" end
+  end
   local blob = file.blob
   if blob and not blob:match("^0+$") then
     local size = run(root, { "cat-file", "-s", blob })
@@ -101,7 +149,9 @@ function git.patch(root, base, file)
   end
   local args = { "diff", "--no-color", "--no-renames", "--no-ext-diff", "--no-textconv", "--unified=3" }
   local untracked = file.status == "?"
-  local tail = untracked and { "--no-index", "--", "/dev/null", file.path } or { base, "--", file.path }
+  local tail = { base, "--", file.path }
+  if file.tip then tail = { base, file.tip, "--", file.path }
+  elseif untracked then tail = { "--no-index", "--", "/dev/null", file.path } end
   for _, arg in ipairs(tail) do args[#args + 1] = arg end
   local patch = run(root, args, untracked and 1 or nil)
   if patch == "" then return nil, "No changes left. Press r to refresh." end

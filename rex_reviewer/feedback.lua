@@ -78,6 +78,7 @@ function feedback.add(self)
   if not on_code(c) then return end
   local draft, err = comments.capture(c.files[c.index].path, c.rows, c.anchor or c.cursor, c.cursor)
   if not draft then c.notice = err; return end
+  draft.revision = c.scope and c.scope.label
   feedback.reload(self)
   if c.store then prompt(self, draft, false) end
 end
