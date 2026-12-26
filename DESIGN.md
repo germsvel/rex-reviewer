@@ -14,12 +14,12 @@ one worktree. Several features can be active at once.
   natural direction (prefer Rex best fit) and focus the reviewer. It normally
   stays open alongside the agent. Auto-opening is optional and must not steal
   focus, especially during scripted setup.
-- Aim for one reviewer per tab. If invoked from another tab for the same
-  worktree, prefer another view over moving the existing one or switching tabs.
-  Keep position, selection, layout and scope local to the view. Drafts should
-  outlive the pane and belong to the worktree. Defer live synchronization.
-- What to do with an already visible reviewer, or a tab containing two
-  worktrees, still needs a usability test. Never silently retarget drafts.
+- Toggle one reviewer per worktree per tab. Hide a visible match; otherwise
+  restore it beside the invoking pane. Don't move a view out of another tab
+  or retarget it to a different worktree. Separate tabs have separate views.
+- Keep reading coordinates and scope in Rex's block state. Drafts outlive
+  the pane and belong to the worktree. Reload drafts on resume; defer live
+  synchronization between open views.
 
 ## Read, discuss, revise
 

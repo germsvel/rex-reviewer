@@ -422,3 +422,19 @@ The historical fixture holds three different versions of one line. Toggling
 from the deletion and addition showed the first and second versions. An
 agent jump showed the live third version; going back restored the second.
 Keep the blob ID in jump history, not a copy of the entire file.
+
+## Q. Resume a review
+
+On a disposable local socket, invoking the toggle from either the reviewer
+or its terminal detached the same block. A second window in the same
+worktree got an independent reviewer. Detached blocks have no window ID in
+`session.list_blocks`, so record the window in block state before detaching.
+`move_block` followed by `focus_block` restored the original ID and focus.
+
+After stopping and starting the isolated server with the same state directory,
+the hidden view returned to line 21 of `rex_reviewer/comments.lua` in full
+source for the same two-commit range. A headless capture needed a resize to
+trigger the first draw. Restarting the plugin also restored an uncommitted
+diff at line 5. In a disposable repository, editing a commented line while
+hidden showed the stale warning on resume. Shift+Q removed the block; a new
+one still read the draft. No feedback was sent.

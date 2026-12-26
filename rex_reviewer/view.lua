@@ -79,11 +79,19 @@ local function draw_line(frame, row, x, y, offset, focused, selected, marks, poi
   if focused and query then highlight(frame, row, origin, y, pan, query) end
 end
 
-local function footer(c, help)
-  local message = c.refresh_error or c.notice or help
-  if not c.notice and not c.refresh_error and not (c.source or c).anchor then message = "/ search  " .. message end
-  if (c.stale_count or 0) > 0 then message = c.stale_count .. " stale [p]  " .. message end
-  return accent(" " .. clean(message))
+local function footer(c, help, width)
+  local message = c.refresh_error or c.notice
+  local prefix = (c.stale_count or 0) > 0 and (c.stale_count .. " stale [p]  ") or ""
+  if not message then
+    if not (c.source or c).anchor then prefix = prefix .. "/ search  " end
+    message = help
+    if width then
+      for _, hint in ipairs({ "  q hide", "  r refresh" }) do
+        if #prefix + #message + #hint < width then message = message .. hint end
+      end
+    end
+  end
+  return accent(" " .. clean(prefix .. message))
 end
 
 local function pending(c, frame)
@@ -259,10 +267,8 @@ function view.draw(c, frame)
     if w >= 112 then help = browsing and "j/k files  Enter diff" or "f source  v range  c comment  Tab files" end
     local actions = "p pending (" .. #drafts .. ")  s send"
     help = scopes .. "  B base  " .. actions .. "  " .. help
-    if #help + 12 < w then help = help .. "  r refresh" end
-    if #help + 9 < w then help = help .. "  q quit" end
   end
-  frame:print(1, h, footer(c, help))
+  frame:print(1, h, footer(c, help, not c.anchor and w))
 end
 
 return view

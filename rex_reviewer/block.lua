@@ -1,3 +1,4 @@
+local resume = require "rex_reviewer.resume"
 local motion = require "rex_reviewer.motion"
 local git = require "rex_reviewer.git"
 local review = require "rex_reviewer.review"
@@ -149,6 +150,9 @@ local function begin(self, count, prefix)
 end
 
 local methods = {
+  identity = { run = function(self) return { root = self.options.root, hidden_in = self.state.hidden_in } end },
+  resume = { run = resume.show },
+  hide = { title = "Hide Reviewer", keys = "q", run = resume.hide },
   show = {
     args = { path = "string", line = "number", end_line = "number?", explanation = "string?" },
     run = navigation.show,
@@ -197,7 +201,7 @@ local methods = {
   right = { title = "Scroll Right", keys = { "l", "right" }, run = function(self) scroll(self, 8) end },
   switch = { title = "Switch Files / Diff", keys = "tab", run = switch },
   refresh = { title = "Refresh Changes", keys = "r", run = refresh },
-  close = { title = "Close Reviewer", keys = "q", run = function(self) self:close() end },
+  close = { title = "Close Reviewer", keys = "shift+q", run = function(self) self:close() end },
 }
 
 for digit = 0, 9 do
@@ -212,7 +216,7 @@ end
 
 local picker_actions = {
   up = true, down = true, page_up = true, page_down = true,
-  cancel = true, enter = true, refresh = true, close = true,
+  cancel = true, enter = true, refresh = true, hide = true, close = true,
 }
 local completion = { g = "top", ["]"] = "comment", ["["] = "comment" }
 
@@ -230,7 +234,9 @@ for name, method in pairs(methods) do
         if prefix and completion[prefix] ~= name then return end
       end
       if (c.picker or c.sending) and not picker_actions[name] then return end
-      run(self, count, prefix)
+      local result = run(self, count, prefix)
+      if name ~= "close" and name ~= "hide" then resume.save(self) end
+      return result
     end
   end
 end
@@ -244,8 +250,12 @@ rex.block_type {
     if not c.focus then
       c.focus, c.message = "files", "Loading…"
       c.file_search, c.pending_search = {}, {}
-      self:after(0, function(block) review.load(block, nil) end)
-      self:every(2, review.poll)
+      self:after(0, resume.start)
+      self:every(2, function(block)
+        if block.state.hidden_in then return end
+        review.poll(block)
+        resume.save(block)
+      end)
     end
     c.page = math.max(1, frame.height - 3)
     view.draw(c, frame)

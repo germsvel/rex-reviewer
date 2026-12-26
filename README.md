@@ -11,7 +11,7 @@ submitting. See the [release sequence](docs/sequences/rex-reviewer.md).
 
 | Key | Action |
 | --- | --- |
-| `Ctrl+Shift+R` | Open from a local terminal (change `key` in `dev.lua`) |
+| `Ctrl+Shift+R` | Toggle the reviewer from a local terminal or the reviewer (change `key` in `dev.lua`) |
 | `j` / `k`, arrows, Page Up / Down | Move through files or diff lines |
 | Enter or Tab | Switch between files and diff (one at a time below 62 columns) |
 | `h` / `l` or left / right | Pan long lines; `0` resets the pan |
@@ -35,7 +35,7 @@ submitting. See the [release sequence](docs/sequences/rex-reviewer.md).
 | `j` / `k`, Enter in the picker | Choose and paste without submitting; Esc cancels |
 | Esc | Clear the selection or leave pending comments |
 | `r` | Refresh now and reload saved comments |
-| `q` | Close just this reviewer |
+| `q` / `Shift+Q` | Hide this reviewer / close it and forget its position |
 
 Counts work with motions and yank: `10j`, `2]c`, `3n`, `4y`. Esc cancels
 a partial command. Diff rows include hunk headers. Yank stays within one
@@ -79,6 +79,24 @@ tree. Local edits and untracked files are excluded.
 Press `r` in the picker for new commits. In the diff, `r` keeps the selected
 commits fixed. Historical comments include their revision labels in pending
 feedback, copied text and agent pastes.
+
+## Resume a review
+
+The shortcut toggles the reviewer for the terminal's worktree in this tab.
+Opening another worktree or reviewing in another tab gives you a separate
+view. A hidden reviewer pauses Git polling. Toggle it back to resume beside
+the invoking pane and reload pending comments. If its original tab has since
+closed, a hidden reviewer can be reused in another tab in the same session.
+
+Rex saves the comparison, file, line, horizontal scroll, full-source position
+and pending-list position with the block. On restart it reads Git and drafts
+again, rather than restoring a saved patch. A missing base or commit falls
+back to uncommitted changes with a notice. Agent pickers, temporary jumps
+and unfinished commands aren't restored from disk.
+
+`Shift+Q` closes the block instead of hiding it. The next view starts fresh,
+but the worktree's drafts survive. Use this when the reviewer is the only
+pane in a tab; hiding the last pane would also close the tab.
 
 ## Full source
 
@@ -215,7 +233,9 @@ focused. A clean checkout shows **No uncommitted changes**.
 Run `dev do -s reviewer-sandbox ./test.lua` from the checkout to exercise Git,
 patch parsing, highlighting, comments and simulated delivery in temporary
 worktrees. No agent receives input from the test. The test removes
-its fixture after running. For module-only edits, restart the plugin:
+its fixture after running. When upgrading from an older block schema, close
+the old reviewer before reloading the config: Rex keeps the old method list
+on existing panes. For module-only edits, restart the plugin:
 
 ```sh
 dev do -s reviewer-sandbox -e 'return rex.plugin.restart("dev.rexreviewer")'

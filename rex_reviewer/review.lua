@@ -62,14 +62,15 @@ end
 
 -- Read a complete comparison before replacing anything the user can see.
 -- An automatic refresh never changes scope, reloads drafts, or closes a view.
-function review.load(self, scope, automatic)
+function review.load(self, scope, automatic, saved)
   local c = self.cache
   if c.refreshing or c.sending then return end
   c.refreshing = true
   if not automatic then feedback.reset(c) end
-  local previous = c.files and c.files[c.index]
-  local same_scope = scope == c.scope
-  local ok, result = pcall(read, self.options.root, scope, previous, c.index, same_scope and c.patch)
+  local previous = saved or (c.files and c.files[c.index])
+  local same_scope = not saved and scope == c.scope
+  local index = saved and saved.index or c.index
+  local ok, result = pcall(read, self.options.root, scope, previous, index, same_scope and c.patch)
   c.refreshing = false
   if automatic and (paused(c) or c.pending or c.source or (c.files and c.files[c.index] ~= previous)) then return end
   if not ok then
@@ -115,13 +116,7 @@ function review.toggle(self)
   local file = c.files[c.index]
   if not file or file.path ~= source.path then return end
   local side = source.origin.side
-  local nearest, gap
-  for i, row in ipairs(c.rows) do
-    if row[side] then
-      local distance = math.abs(row[side] - source.cursor)
-      if not gap or distance < gap then nearest, gap = i, distance end
-    end
-  end
+  local nearest, gap = patch.nearest(c.rows, side, source.cursor)
   if nearest then
     c.cursor, c.offset = nearest, source.offset
     if gap > 0 then c.notice = "Outside the patch · nearest visible line" end

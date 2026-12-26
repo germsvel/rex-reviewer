@@ -541,6 +541,93 @@ local function test_refresh()
   assert(c.rows == rows)
 end
 
+local function test_placement()
+  local find = require("rex_reviewer.placement").find
+  local function view(id, window)
+    return { block_id = id, creator_name = "dev.rexreviewer", host_id = "local",
+      window_id = window, placement = window and "placed" or "detached" }
+  end
+  local anchor = { window_id = "one", host_id = "local" }
+  local visible, other = view("visible", "one"), view("other", "two")
+  local hidden, second = view("hidden"), view("second")
+  local wrong = view("wrong", "one")
+  local function identify(id)
+    assert(id ~= "other", "Don't query or move a different window's visible review")
+    local windows = { hidden = "one", second = "two" }
+    return { root = id == "wrong" and "/different" or "/project", hidden_in = windows[id] }
+  end
+  assert(not find({ anchor, other, wrong, second }, anchor, "/project", identify))
+  assert(find({ anchor, other, wrong, second, hidden }, anchor, "/project", identify) == hidden)
+  assert(find({ anchor, hidden, visible }, anchor, "/project", identify) == visible)
+  assert(find({ anchor, second }, anchor, "/project", identify) == second) -- original window closed
+end
+
+local function test_resume()
+  local review = require "rex_reviewer.review"
+  local resume = require "rex_reviewer.resume"
+  local feedback = require "rex_reviewer.feedback"
+  local dir = root .. "/resume"
+  exec({ "git", "init", "-q", "-b", "main", dir }, root)
+  write("resume/b.lua", "return 1\n")
+  exec({ "git", "add", "." }, dir)
+  exec({ "git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org", "commit", "-qm", "Base" }, dir)
+  write("resume/b.lua", "-- extra\nreturn 2\n")
+  local block = { options = { root = dir }, state = {} }
+  function block:redraw() end
+  function block:after(_, run) run() end
+  function block:input() return "Pending note" end
+  local function restart()
+    block.cache = { focus = "files" }
+    resume.start(block)
+    return block.cache
+  end
+  local c = restart()
+  c.focus, c.cursor, c.offset = "diff", #c.rows, 8
+  feedback.add(block)
+  feedback.pending(block)
+  resume.save(block)
+  assert(not block.state.bookmark:find("Pending note") and not block.state.bookmark:find("return 2"))
+  write("resume/a.lua", "-- sorts first\n")
+  c = restart()
+  assert(c.index == 2 and c.focus == "diff" and c.rows[c.cursor].new == 2 and c.offset == 8)
+  assert(c.pending and c.store.items[c.choice].note == "Pending note")
+  feedback.pending(block)
+  review.toggle(block)
+  c.source.cursor = 1
+  require("rex_reviewer.navigation").show(block, { path = "a.lua", line = 1, explanation = "Transient" })
+  resume.save(block)
+  c = restart()
+  assert(c.source.cursor == 1 and c.source.path == "b.lua" and c.source.offset == 8)
+  assert(not c.source.explanation)
+  exec({ "git", "restore", "b.lua" }, dir)
+  c = restart()
+  assert(not c.source and c.files[c.index].path == "a.lua" and c.focus == "files")
+  assert(#c.store.items == 1 and c.stale_count == 1)
+
+  review.load(block, {})
+  resume.save(block)
+  c = restart()
+  assert(c.against == "main" and not c.override)
+  exec({ "git", "branch", "temporary" }, dir)
+  review.load(block, { against = "temporary" })
+  resume.save(block)
+  c = restart()
+  assert(c.against == "temporary" and c.override == "temporary")
+  exec({ "git", "branch", "-D", "temporary" }, dir)
+  c = restart()
+  assert(not c.scope and not c.override and c.notice:find("unavailable") and #c.store.items == 1)
+
+  local pinned = git.selection(git.history(dir), 1, 1)
+  review.load(block, pinned)
+  review.toggle(block)
+  resume.save(block)
+  block.state.hidden_in = "one"
+  c = restart()
+  assert(not c.files)
+  resume.show(block)
+  assert(not block.state.hidden_in and c.scope.tip == pinned.tip and c.source.rows[1].text == "return 1")
+end
+
 local function test()
   exec({ "git", "init", "-q" }, root)
   assert(#git.history(root) == 0)
@@ -593,6 +680,8 @@ local function test()
   test_branch()
   test_refresh()
   test_motions()
+  test_placement()
+  test_resume()
 end
 
 local function cleanup(dir)
