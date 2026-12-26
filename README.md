@@ -6,8 +6,8 @@ the working tree (staged and unstaged edits together) and includes non-ignored
 untracked files. Renames appear as a deletion and an addition. Before the first
 commit, the comparison starts from an empty tree.
 
-This is the first [release slice](docs/sequences/rex-reviewer.md). Commenting
-and sending feedback are not part of the reviewer yet.
+Collect comments across files and copy them with their original diff snippets.
+[Sending feedback directly to an agent](docs/sequences/rex-reviewer.md) is next.
 
 | Key | Action |
 | --- | --- |
@@ -15,7 +15,13 @@ and sending feedback are not part of the reviewer yet.
 | `j` / `k`, arrows, Page Up / Down | Move through files or diff lines |
 | Enter or Tab | Switch between files and diff (one at a time below 62 columns) |
 | `h` / `l` or left / right | Pan long diff lines |
-| `r` | Refresh manually |
+| `v` | Start or clear a line selection in the diff; extend with `j` / `k` |
+| `c` | Comment on the current line or selection; Enter saves, Esc cancels |
+| `p` | Open or close pending comments across files |
+| `j` / `k`, `e`, `dd` in pending | Choose, edit, or delete a comment (Esc cancels deletion) |
+| `y` / `Y` in pending | Copy one comment / all comments via Rex |
+| Esc | Clear the selection or leave pending comments |
+| `r` | Refresh changes and drafts manually |
 | `q` | Close just this reviewer |
 
 The bundled [Lite XL tokenizer](rex_reviewer/vendor/xlcore/README.md) runs in
@@ -23,6 +29,20 @@ Lua, with no external highlighter. Unknown languages and expensive lines fall
 back to plain text. Matching uses byte offsets; nested HEEx is partial. Binary
 files, nested repositories, files over 1 MiB and patches over 20,000 lines
 show a notice instead of a text diff.
+
+## Pending comments
+
+Select numbered lines within one hunk. A `*` in the gutter marks a comment's
+first line. Deletions use old line numbers; replacements include both sides.
+Comments keep the original snippet and location even if the diff changes.
+They are not automatically relocated. Copying does not clear them.
+
+Drafts are plain text JSON, including code snippets, in `rex-reviewer.json`
+under `git rev-parse --absolute-git-dir`. This keeps them out of the diff and
+separate for linked worktrees. Saving uses `mktemp` and an atomic rename.
+Closing the pane or switching branches keeps drafts; removing the worktree's
+Git metadata removes them. Views don't sync live. Reopen pending comments or
+press `r` to reload another view's edits.
 
 ## Run a separate development server
 
@@ -57,7 +77,7 @@ Alternatively, run `dev do -s reviewer-sandbox review_changes` with the shell
 focused. A clean checkout shows **No uncommitted changes**.
 
 Run `dev do -s reviewer-sandbox ./test.lua` from the checkout to exercise Git,
-patch parsing and highlighting in a temporary repository. The test removes
+patch parsing, highlighting and comments in temporary worktrees. The test removes
 its fixture after running. For module-only edits, restart the plugin:
 
 ```sh

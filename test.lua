@@ -35,6 +35,66 @@ local function review()
   return by_path
 end
 
+local function test_comments(files)
+  local comments = require "rex_reviewer.comments"
+  local drafts = require "rex_reviewer.drafts"
+  local feedback = require "rex_reviewer.feedback"
+  local modified = files["sample.lua"]
+  local rows = modified.rows
+  local index
+  for i, row in ipairs(rows) do if row.text == "added" then index = i end end
+  assert(not comments.capture(modified.path, rows, 1, 1))
+  assert(not comments.capture(modified.path, rows, index, #rows))
+
+  -- Drive the same handlers as the block, replacing only input and clipboard.
+  local c = { focus = "diff", files = { modified, files["deleted.ex"] }, index = 1, rows = rows, cursor = index }
+  local block = { cache = c, options = { root = root } }
+  function block:input(options) self.initial = options.text; return self.answer end
+  function block:copy(text) self.clipboard = text end
+  feedback.select(block)
+  c.cursor = index - 1
+  feedback.add(block)
+  assert(#drafts.load(root).items == 0 and c.anchor == index)
+  block.answer = "Keep this?"
+  feedback.add(block)
+  assert(not c.anchor and #c.store.items == 1)
+  local stale = drafts.load(root)
+  c.index, c.rows, c.cursor = 2, files["deleted.ex"].rows, 2
+  block.answer = "Why?"
+  feedback.add(block)
+  assert(not pcall(drafts.save, stale, {}))
+
+  -- A fresh view can manage saved feedback even with no visible changes.
+  c = {}
+  block.cache = c
+  feedback.pending(block)
+  assert(#c.store.items == 2)
+  block.answer = "Keep it."
+  feedback.edit(block)
+  assert(block.initial == "Keep this?")
+  feedback.copy(block, false)
+  local expected = "sample.lua:old 7, new 7\n-removed\n+added\nKeep it."
+  assert(block.clipboard == expected)
+  feedback.copy(block, true)
+  assert(block.clipboard == expected .. "\n\ndeleted.ex:old 1\n-def gone(), do: :ok\nWhy?")
+  feedback.delete(block)
+  feedback.cancel(block)
+  assert(c.pending and #drafts.load(root).items == 2)
+  feedback.delete(block)
+  feedback.delete(block)
+  assert(#drafts.load(root).items == 1 and c.store.items[1].path == "deleted.ex")
+
+  exec({ "git", "worktree", "add", "--detach", "-q", "linked" }, root)
+  assert(#drafts.load(root .. "/linked").items == 0)
+  assert(#drafts.load(root).items == 1)
+  feedback.delete(block)
+  feedback.delete(block)
+  assert(#drafts.load(root).items == 0)
+  write(".git/rex-reviewer.json", "invalid")
+  assert(not pcall(drafts.load, root))
+  assert(rex.fs.read(c.store.path) == "invalid")
+end
+
 local function test()
   exec({ "git", "init", "-q" }, root)
   assert(#git.changes(root).files == 0)
@@ -80,6 +140,7 @@ local function test()
   for _, row in ipairs(files["sample.lua"].rows) do found[row.text] = row end
   assert(found.removed.tokens[1] == "comment" and found.added.tokens[1] == "comment")
   assert(found["local two = 2"].new == 19 and found["local two = 2"].tokens[1] == "keyword")
+  test_comments(files)
 end
 
 local function cleanup(dir)

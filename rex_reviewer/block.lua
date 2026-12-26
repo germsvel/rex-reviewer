@@ -1,6 +1,7 @@
 local git = require "rex_reviewer.git"
 local patch = require "rex_reviewer.patch"
 local view = require "rex_reviewer.view"
+local feedback = require "rex_reviewer.feedback"
 
 local function load_file(self)
   local c = self.cache
@@ -15,6 +16,7 @@ local function load_file(self)
   end
   local rows = patch.parse(diff)
   c.rows, c.message = rows, nil
+  if rows[2] and (rows[2].old or rows[2].new) then c.cursor = 2 end
   local step = patch.colorize(file.path, rows, source)
   local function paint()
     if c.rows ~= rows then return end
@@ -28,6 +30,10 @@ local function refresh(self)
   local c = self.cache
   if c.refreshing then return end
   c.refreshing = true
+  feedback.reset(c)
+  feedback.reload(self)
+  if not c.store then c.pending = nil end
+  c.anchor = nil
   local previous = c.files and c.files[c.index]
   local ok, result = pcall(git.changes, self.options.root)
   c.refreshing = false
@@ -48,6 +54,11 @@ end
 
 local function move(self, delta)
   local c = self.cache
+  feedback.reset(c)
+  if c.pending then
+    c.choice = math.max(1, math.min(#c.store.items, c.choice + delta))
+    return
+  end
   if c.refreshing or not c.files or #c.files == 0 then return end
   if c.focus == "files" then
     local index = math.max(1, math.min(#c.files, c.index + delta))
@@ -62,18 +73,29 @@ end
 
 local function switch(self)
   local c = self.cache
+  if c.pending then return feedback.pending(self) end
+  feedback.cancel(self)
   if c.files and #c.files > 0 then c.focus = c.focus == "files" and "diff" or "files" end
 end
 
 local function scroll(self, delta)
   local c = self.cache
-  if c.focus == "diff" then c.offset = math.max(0, c.offset + delta) end
+  feedback.reset(c)
+  if not c.pending and c.focus == "diff" then c.offset = math.max(0, c.offset + delta) end
 end
 
 rex.block_type {
   name = "dev.rexreviewer.changes",
   title = "Uncommitted Changes",
   methods = {
+    select_range = { title = "Select Range", keys = "v", run = feedback.select },
+    comment = { title = "Comment on Code", keys = "c", run = feedback.add },
+    pending = { title = "Pending Comments", keys = "p", run = feedback.pending },
+    edit_comment = { title = "Edit Comment", keys = "e", run = feedback.edit },
+    delete_comment = { title = "Delete Comment", keys = "d", run = feedback.delete },
+    copy_comment = { title = "Copy Comment", keys = "y", run = function(self) feedback.copy(self, false) end },
+    copy_comments = { title = "Copy All Comments", keys = "shift+y", run = function(self) feedback.copy(self, true) end },
+    cancel = { title = "Cancel Selection or Return", keys = "escape", run = feedback.cancel },
     down = { title = "Move Down", keys = { "j", "down" }, repeats = true, run = function(self) move(self, 1) end },
     up = { title = "Move Up", keys = { "k", "up" }, repeats = true, run = function(self) move(self, -1) end },
     page_down = { title = "Page Down", keys = "pagedown", run = function(self) move(self, self.cache.page) end },

@@ -14,6 +14,12 @@ local function run(root, args, allowed_exit)
   return result.stdout
 end
 
+-- Unlike the common Git directory, this is unique to a linked worktree.
+function git.draft_path(root)
+  local dir = run(root, { "rev-parse", "--absolute-git-dir" }):gsub("\n$", "")
+  return dir .. "/rex-reviewer.json"
+end
+
 function git.changes(root)
   local base = run(root, { "rev-parse", "--verify", "--quiet", "HEAD" }, 1):match("%x+")
   if not base then

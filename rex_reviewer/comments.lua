@@ -1,0 +1,58 @@
+local comments = {}
+
+-- Preserve both sides of a replacement. Never infer a continuous range from
+-- the ends of two hunks or assign a deletion to a nearby new line.
+function comments.capture(path, rows, anchor, cursor)
+  local first, last = math.min(anchor, cursor), math.max(anchor, cursor)
+  local draft = { path = path }
+  local lines, removed = {}, false
+  for i = first, last do
+    local row = rows[i]
+    if not row or not (row.new or row.old) then return nil, "Select code within one hunk" end
+    if row.old then draft.old, draft.old_end = draft.old or row.old, row.old end
+    if row.new then draft.new, draft.new_end = draft.new or row.new, row.new end
+    if row.mark == "-" then removed = true end
+    lines[#lines + 1] = row.mark .. row.text
+  end
+  if not removed then draft.old, draft.old_end = nil, nil end
+  draft.snippet = table.concat(lines, "\n")
+  return draft
+end
+
+local function range(first, last)
+  if first == last then return tostring(first) end
+  return first .. "-" .. last
+end
+
+function comments.location(draft)
+  local refs = {}
+  if draft.old then refs[#refs + 1] = "old " .. range(draft.old, draft.old_end) end
+  if draft.new then
+    local label = draft.old and "new " or ""
+    refs[#refs + 1] = label .. range(draft.new, draft.new_end)
+  end
+  return draft.path .. ":" .. table.concat(refs, ", ")
+end
+
+function comments.format(drafts)
+  local items = {}
+  for i, draft in ipairs(drafts) do
+    items[i] = comments.location(draft) .. "\n" .. draft.snippet .. "\n" .. draft.note
+  end
+  return table.concat(items, "\n\n")
+end
+
+-- Mark only the original starting line, not unrelated text at that number.
+function comments.markers(drafts, path)
+  local marks = {}
+  for _, draft in ipairs(drafts) do
+    if draft.path == path then
+      local first = draft.snippet:match("^[^\n]+")
+      local number = first:sub(1, 1) == "-" and draft.old or draft.new
+      marks[number .. ":" .. first] = true
+    end
+  end
+  return marks
+end
+
+return comments

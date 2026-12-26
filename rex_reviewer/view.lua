@@ -1,3 +1,4 @@
+local comments = require "rex_reviewer.comments"
 local view = {}
 local style = rex.tui.style
 local accent = style { fg = "#8bd5ca", bold = true }
@@ -31,9 +32,12 @@ local function first(cursor, count, height)
   return math.max(1, math.min(count - height + 1, cursor - math.floor(height / 2)))
 end
 
-local function draw_line(frame, row, x, y, offset, focused)
-  local gutter = string.format("%s%4s%5s ", focused and ">" or " ", row.old or "", row.new or "")
-  frame:print(x, y, (focused and active or muted)(gutter))
+local function draw_line(frame, row, x, y, offset, focused, selected, marks)
+  local number = row.new or row.old
+  local marked = number and marks[number .. ":" .. row.mark .. row.text]
+  local gutter = string.format("%s%4s%5s%s", focused and ">" or " ", row.old or "", row.new or "", marked and "*" or " ")
+  local paint = (focused or selected) and active or (marked and accent or muted)
+  frame:print(x, y, paint(gutter))
   x = x + #gutter
   if row.mark == "@" or row.mark == "\\" then
     frame:print(x, y, header(clean(row.text)))
@@ -61,9 +65,44 @@ local function draw_line(frame, row, x, y, offset, focused)
   end
 end
 
+local function pending(c, frame)
+  local items, w, h = c.store.items, frame.width, frame.height
+  frame:print(1, 1, accent(" Pending comments · " .. #items))
+  if #items == 0 then
+    frame:print(1, 3, muted(" No pending comments"))
+  else
+    local height = math.max(1, math.floor((h - 2) / 2))
+    local top = first(c.choice, #items, height)
+    for i = top, math.min(#items, top + height - 1) do
+      local item = items[i]
+      local paint = i == c.choice and active or muted
+      local label = rex.text.truncate_left(clean(comments.location(item)), math.floor(w / 2))
+      frame:print(1, i - top + 2, paint((i == c.choice and "> " or "  ") .. label .. "  " .. clean(item.note)))
+    end
+    local item = items[c.choice]
+    local y = math.min(height, #items) + 3
+    if y < h then frame:print(2, y, header(clean(comments.location(item)))) end
+    for _, line in ipairs(rex.text.wrap(clean(item.note), w - 2)) do
+      y = y + 1
+      if y >= h then break end
+      frame:print(2, y, line)
+    end
+    for line in item.snippet:gmatch("[^\n]+") do
+      y = y + 1
+      if y >= h then break end
+      frame:print(2, y, muted(clean(line)))
+    end
+  end
+  local help = "j/k move  e edit  dd delete  y copy  Y copy all  Esc back"
+  if w < 60 then help = "e edit  dd delete  y/Y copy  Esc back" end
+  frame:print(1, h, accent(" " .. clean(c.notice or help)))
+end
+
 function view.draw(c, frame)
   local w, h = frame.width, frame.height
   if w < 18 or h < 4 then frame:print(1, 1, "Enlarge reviewer"); return end
+  if c.pending then return pending(c, frame) end
+  local drafts = c.store and c.store.items or {}
   local files, rows = c.files or {}, c.rows or {}
   local browsing = c.focus == "files"
   local sidebar = math.min(42, math.floor(w * 0.32))
@@ -93,14 +132,18 @@ function view.draw(c, frame)
       frame:print(x, 3, muted(" " .. clean(c.message)))
     else
       local top = first(c.cursor, #rows, h - 2)
+      local marks = comments.markers(drafts, current.path)
       for i = top, math.min(#rows, top + h - 3) do
-        draw_line(frame, rows[i], x, i - top + 2, c.offset, not browsing and i == c.cursor)
+        local selected = c.anchor and i >= math.min(c.anchor, c.cursor) and i <= math.max(c.anchor, c.cursor)
+        draw_line(frame, rows[i], x, i - top + 2, c.offset, not browsing and i == c.cursor, selected, marks)
       end
     end
   end
-  local help = browsing and "j/k files  Enter diff" or "j/k lines  h/l pan  Tab files"
-  if w < 52 then help = browsing and "Enter diff" or "Tab files" end
-  frame:print(1, h, accent(" " .. help .. "  r refresh  q quit"))
+  local help = browsing and "j/k files  Enter diff" or "j/k lines  v range  c comment  Tab files"
+  if w < 86 then help = browsing and "Enter diff" or "v range  c comment" end
+  if c.anchor then help = "VISUAL  c comment  Esc cancel" end
+  help = "p pending (" .. #drafts .. ")  " .. help .. "  r refresh  q quit"
+  frame:print(1, h, accent(" " .. clean(c.notice or help)))
 end
 
 return view
