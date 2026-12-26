@@ -327,3 +327,45 @@ write tied to a process or mode. `terminal.input` falls back to carriage
 returns for newlines without bracketed paste, so use one physical line.
 Observed `bytes_written` equals the payload's UTF-8 byte length plus 12 for
 the two paste markers. This is a queue receipt, not an agent acknowledgment.
+
+## L. What starts a last-turn review?
+
+Source investigation, Pi 1.11.0. Not a live hook test. See Pi's
+`docs/extensions.md` (lifecycle), `dist/core/agent-session.js` (`_startRun`,
+`_prepareRun`, `_handleAgentEvent`), `dist/core/extensions/runner.js` (`emit`),
+`pi-agent-core/dist/agent-loop.js` (`runAgentLoop`, `runAgentLoopContinue`,
+`runLoop`) and `dist/modes/interactive/program-status-reporter.js`.
+
+A single request can generate several Pi turns. The final one may just
+summarize edits made in earlier ones. Don't snapshot every `turn_start`.
+
+- **One run from idle to settled:** `before_agent_start` is awaited once
+  after input handling and preflight compaction, before the first model
+  request. `messageType` distinguishes `user` from `custom` triggers. An
+  alternative is the first `agent_start` after settlement. Guard subsequent
+  starts: retry and continuation can repeat `agent_end` → `agent_start`
+  inside one run. `agent_settled` is the final notification, including on
+  abort. A preparation failure can occur before a run actually starts.
+- **One delivered user message:** `message_start` with `message.role ==
+  "user"` is awaited before the corresponding request, including queued
+  steering and follow-ups. These need not cause another `before_agent_start`.
+  A queued message's timestamp records enqueue time, not delivery. Several
+  messages may be delivered together before one response. Programmatic user
+  messages count too. This boundary excludes earlier work in the same run.
+- **Rex status:** Pi reports working during compaction as well as generation;
+  dialog dismissal can restore working, and repeated identical status reports
+  are suppressed. Rex cannot make the writer wait for a snapshot. Use status
+  for display, not as a reliable boundary (see D).
+
+For an uninterrupted review of one request, prefer the whole run. Capture
+before model tools execute, not on the first observed file change. Retain the
+start snapshot through settlement, even on abort, and compare it to the live
+worktree on demand. A later user edit or another agent's write counts too:
+this is a time window, not author attribution. A missing or failed capture
+must not silently reuse the previous run's baseline.
+
+Still to prove with a disposable Pi instance: hook timing, identity across
+session changes, and snapshot cost/coverage for dirty and untracked files.
+Pi's example `git-checkpoint.ts` uses `git stash create` per model turn and
+clears checkpoints at settlement; it doesn't cover untracked files or later
+review. No Pi extension was installed or enabled for this investigation.
