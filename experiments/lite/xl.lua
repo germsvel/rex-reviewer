@@ -1,4 +1,5 @@
 -- Compatibility shims are scoped to this disposable plugin's Lua runtime.
+package.path = package.path .. ";" .. rex.fs.script_dir() .. "/../../rex_reviewer/?.lua"
 local syntax = require "core.syntax"
 local lite = require "vendor.lite.tokenizer"
 require "vendor.lite.language_lua"
@@ -6,12 +7,6 @@ require "vendor.xl.language_elixir"
 require "vendor.xl.language_ts"
 local lua, ex, heex, ts = unpack(syntax.items)
 
-package.preload.core = function() return { warn = error, error = error } end
-package.preload["core.config"] = function() return { fps = 60 } end
-system = { get_time = rex.time.monotonic }
--- All offsets are byte-based in this probe, unlike Lite XL's UTF-8 library.
-string.ufind, string.umatch, string.usub = string.find, string.match, string.sub
-string.ubyte, string.ulen = string.byte, string.len
 local xl = require "vendor.xlcore.tokenizer"
 
 local function scan(engine, grammar, line, state)

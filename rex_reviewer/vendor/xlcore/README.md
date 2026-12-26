@@ -1,0 +1,1 @@
+Tokenizer adapted for Rex Lua: replace the empty-match goto with a conditional, use byte-indexed Lua string functions, and supply local timing, config and error handling. [Source](https://github.com/lite-xl/lite-xl/tree/df8fffd9c29fbd2f5c9a0a927ec7ec64814e619b/data/core). See LICENSE.

@@ -1,6 +1,8 @@
-local core = require "core"
+-- Rex: the bundled patterns use byte offsets and direct subsyntax tables.
+local core = { warn = error, error = error }
 local syntax = require "core.syntax"
-local config = require "core.config"
+local config = { fps = 60 }
+local system = { get_time = rex.time.monotonic }
 
 local tokenizer = {}
 local bad_patterns = {}
@@ -10,7 +12,7 @@ local function push_token(t, type, text)
   type = type or "normal"
   local prev_type = t[#t-1]
   local prev_text = t[#t]
-  if prev_type and (prev_type == type or (prev_text:ufind("^%s*$") and type ~= "incomplete")) then
+  if prev_type and (prev_type == type or (prev_text:find("^%s*$") and type ~= "incomplete")) then
     t[#t-1] = type
     t[#t] = prev_text .. text
   else
@@ -40,13 +42,13 @@ local function push_tokens(t, syn, pattern, full_text, find_results)
       local type = pattern.type[i - 2]
         -- ↑ (i - 2) to convert from [3; n] to [1; n]
       if fin >= start then
-        local text = full_text:usub(start, fin)
+        local text = full_text:sub(start, fin)
         push_token(t, syn.symbols[text] or type, text)
       end
     end
   else
     local start, fin = find_results[1], find_results[2]
-    local text = full_text:usub(start, fin)
+    local text = full_text:sub(start, fin)
     push_token(t, syn.symbols[text] or pattern.type, text)
   end
 end
@@ -208,15 +210,15 @@ function tokenizer.tokenize(incoming_syntax, text, state, resume)
     if p.whole_line == nil then p.whole_line = { } end
     if p.whole_line[p_idx] == nil then
       -- Match patterns that start with '^'
-      p.whole_line[p_idx] = code:umatch("^%^") and true or false
+      p.whole_line[p_idx] = code:match("^%^") and true or false
       if p.whole_line[p_idx] then
         -- Remove '^' from the beginning of the pattern
         if type(target) == "table" then
-          target[p_idx] = code:usub(2)
+          target[p_idx] = code:sub(2)
           code = target[p_idx]
         else
-          p.pattern = p.pattern and code:usub(2)
-          p.regex = p.regex and code:usub(2)
+          p.pattern = p.pattern and code:sub(2)
+          p.regex = p.regex and code:sub(2)
           code = p.pattern or p.regex
         end
       end
@@ -233,13 +235,13 @@ function tokenizer.tokenize(incoming_syntax, text, state, resume)
       if p.whole_line[p_idx] and next > 1 then
         return
       end
-      res = p.pattern and { text:ufind((at_start or p.whole_line[p_idx]) and "^" .. code or code, next) }
+      res = p.pattern and { text:find((at_start or p.whole_line[p_idx]) and "^" .. code or code, next) }
         or { regex.find(code, text, text:ucharpos(next), (at_start or p.whole_line[p_idx]) and regex.ANCHORED or 0) }
       if p.regex and #res > 0 then -- set correct utf8 len for regex result
-        local char_pos_1 = res[1] > next and string.ulen(text:sub(1, res[1])) or next
-        local char_pos_2 = string.ulen(text:sub(1, res[2]))
+        local char_pos_1 = res[1] > next and string.len(text:sub(1, res[1])) or next
+        local char_pos_2 = string.len(text:sub(1, res[2]))
         for i=3,#res do
-          res[i] = string.ulen(text:sub(1, res[i] - 1)) + 1
+          res[i] = string.len(text:sub(1, res[i] - 1)) + 1
         end
         res[1] = char_pos_1
         res[2] = char_pos_2
@@ -250,7 +252,7 @@ function tokenizer.tokenize(incoming_syntax, text, state, resume)
         -- and if it is not itself escaped.
         local count = 0
         for i = res[1] - 1, 1, -1 do
-          if text:ubyte(i) ~= target[3]:ubyte() then break end
+          if text:byte(i) ~= target[3]:byte() then break end
           count = count + 1
         end
         if count % 2 == 0 then
@@ -265,7 +267,7 @@ function tokenizer.tokenize(incoming_syntax, text, state, resume)
     return table.unpack(res)
   end
 
-  local text_len = text:ulen()
+  local text_len = text:len()
   local start_time = system.get_time()
   local starting_i = i
   while i <= text_len do
@@ -274,7 +276,7 @@ function tokenizer.tokenize(incoming_syntax, text, state, resume)
       starting_i = i
       if system.get_time() - start_time > 0.5 / config.fps then
         -- We're out of time
-        push_token(res, "incomplete", string.usub(text, i))
+        push_token(res, "incomplete", string.sub(text, i))
         return res, string.char(0), {
           res = res,
           i = i,
@@ -302,7 +304,7 @@ function tokenizer.tokenize(incoming_syntax, text, state, resume)
         -- treat the bit after as a token to be normally parsed
         -- (as it's the syntax delimiter).
         if ss and (s == nil or ss < s) then
-          push_token(res, token_type, text:usub(i, ss - 1))
+          push_token(res, token_type, text:sub(i, ss - 1))
           i = ss
           cont = false
         end
@@ -313,14 +315,14 @@ function tokenizer.tokenize(incoming_syntax, text, state, resume)
         if s then
           -- Push remaining token before the end delimiter
           if s > i then
-            push_token(res, token_type, text:usub(i, s - 1))
+            push_token(res, token_type, text:sub(i, s - 1))
           end
           -- Push the end delimiter
           push_tokens(res, current_syntax, p, text, find_results)
           set_subsyntax_pattern_idx(0)
           i = e + 1
         else
-          push_token(res, token_type, text:usub(i))
+          push_token(res, token_type, text:sub(i))
           break
         end
       end
@@ -384,7 +386,7 @@ function tokenizer.tokenize(incoming_syntax, text, state, resume)
 
     -- consume character if we didn't match
     if not matched then
-      push_token(res, "normal", text:usub(i, i))
+      push_token(res, "normal", text:sub(i, i))
       i = i + 1
     end
   end

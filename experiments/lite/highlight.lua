@@ -1,3 +1,4 @@
+package.path = package.path .. ";" .. rex.fs.script_dir() .. "/../../rex_reviewer/?.lua"
 local syntax = require "core.syntax"
 local tokenizer = require "vendor.lite.tokenizer"
 

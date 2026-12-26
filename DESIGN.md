@@ -44,6 +44,19 @@ one worktree. Several features can be active at once.
   Don't let unrelated background work hijack the view. Guided tours and
   imported agent findings are later possibilities. See [IDEAS.md](IDEAS.md).
 
+## Syntax highlighting
+
+Ship syntax highlighting in Slice 1 using the Lite XL tokenizer adapted to
+Rex's Lua runtime. Bundle compatible Lite and Lite XL definitions so users
+need no separate highlighting tool. XL's nested grammars let us highlight
+Elixir inside HEEx, including templates inside Elixir source.
+
+Tokenize each side of a patch independently. Keep token spans separate from
+Rex styles so the renderer can layer diff backgrounds and selections over
+syntax colors. Fall back to plain text for unsupported languages. See
+[experiment J](EXPERIMENTS.md#j-lite-xl-tokenizer-in-the-same-rex-runtime)
+for the compatibility patch and remaining Unicode and regex limitations.
+
 ## Public plugin conventions
 
 Separate actions from bindings. Prefer Rex shortcuts and palette integration,
