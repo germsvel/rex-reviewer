@@ -72,7 +72,7 @@ local function open(self, session)
     layout = rex.layout.block {
       flavor = "com.superlogical.terminal.shell", label = "Review editor",
       options = {
-        cwd = root, command = expand(self.options.editor, path, line),
+        cwd = root, command = expand(editor.configure(self.options.editor), path, line),
         exit = { on_completion = true },
       },
     },

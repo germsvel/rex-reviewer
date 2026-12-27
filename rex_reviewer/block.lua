@@ -156,7 +156,7 @@ local methods = {
     run = function(self) return { root = self.options.root, hidden_in = self.state.hidden_in } end,
   },
   resume = {
-    description = "Refresh a reattached reviewer. Use rex do review_changes from a terminal to open or resume one.",
+    description = "Refresh a reattached reviewer. Use rex do open_review from a terminal to open or resume one.",
     run = resume.show,
   },
   hide = { title = "Hide Reviewer", keys = "q", run = resume.hide },
@@ -259,7 +259,14 @@ end
 rex.block_type {
   name = "dev.rexreviewer.changes",
   title = "Review Changes",
-  description = "Git worktree reviewer. Use rex do review_changes to reuse a reviewer, not block new. Agents: rex do show_code path=src/app.lua line=12.",
+  description = "Git worktree reviewer. Use rex do open_review, not block new. Agents: rex do show_code path=src/app.lua line=12.",
+  options = {
+    type = "object", required = { "root" },
+    properties = {
+      root = { type = "string", pattern = "^/", description = "Absolute Git worktree root. Use rex do open_review to detect it." },
+    },
+  },
+  create = require("rex_reviewer.placement").created,
   methods = methods,
   draw = function(self, frame)
     local c = self.cache

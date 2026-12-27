@@ -83,16 +83,22 @@ feedback, copied text and agent pastes.
 
 ## Resume a review
 
-Use `rex do review_changes` or the shortcut to reuse one reviewer per
-worktree in a Rex session. If it is visible in this tab, the command hides
-it. If it's visible in another tab, the command focuses it there. A new or
+Run **`rex do open_review`** from a worktree terminal to open, resume or
+focus its reviewer. Repeating the command never hides it. Use this command
+when asking an agent to open the reviewer.
+
+`rex do review_changes` and the shortcut are toggles: they hide a reviewer
+visible in this tab. Both commands focus a reviewer in another tab. A new or
 hidden reviewer opens to the right of the invoking terminal, even if you
 hid it in a different tab. Hidden reviewers pause Git polling and reload
 pending comments on resume. Different worktrees keep separate reviewers.
 
-Use the action rather than `rex block new`, which bypasses reviewer lookup.
-If an older session already has duplicates, the action prefers a visible
-reviewer and leaves the other blocks intact.
+Avoid `rex block new`. It skips configured editor and agent settings.
+A new split for the same absolute root redirects to the existing reviewer
+and closes itself, so the ID returned by `block new` may be temporary.
+Use `rex do open_review --json` for the actual ID. If an older session
+already has duplicates, the actions prefer a visible reviewer and leave the
+other blocks intact. Reviewers without an editor setting use `vi`.
 
 Rex saves the comparison, file, line, horizontal scroll, full-source position
 and pending-list position with the block. On restart it reads Git and drafts
@@ -159,8 +165,8 @@ Use a path relative to the worktree root, even from a subdirectory. Lines
 are one-based and inclusive; omit `end_line` for one line. This shows live
 source even during a historical review. It doesn't take focus or switch
 tabs. Add `--json` for the target block ID and `other_tab` flag. If there's
-no open reviewer, ask the user to run `rex do review_changes`. Don't use
-`rex block new` or toggle a reviewer on the user's behalf.
+no open reviewer, ask the user to run `rex do open_review`. Only run it
+yourself when explicitly asked to open the reviewer: it changes focus.
 
 Discover the action with `rex actions --json` and inspect the arguments with
 `rex api describe dev.rexreviewer.show`. For explicit targeting, use
@@ -284,7 +290,7 @@ URL. Select `reviewer-sandbox` → `Sandbox`. Registering a CLI host alias alone
 didn't make the session visible in our Mac client. Remote Control isn't needed.
 
 From the sandbox terminal, `cd` to a worktree and press `Ctrl+Shift+R`.
-Alternatively, run `dev do -s reviewer-sandbox review_changes` with the shell
+Alternatively, run `dev do -s reviewer-sandbox open_review` with the shell
 focused. A clean checkout shows **No uncommitted changes**.
 
 Run `dev do -s reviewer-sandbox ./test.lua` from the checkout to exercise Git,

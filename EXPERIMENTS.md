@@ -501,3 +501,22 @@ instead. Choosing Beta sent the composed question once and focused Beta.
 A receiver outside the worktree was ignored. Automated checks also cover
 canceling, blocked agents and refreshing a picker down to a single target
 without submitting. No live agent was used.
+
+## W. Opening without toggling or duplicating
+
+On a disposable server, repeated `rex do open_review` calls from a terminal,
+the reviewer and a second tab in a subdirectory returned the same block ID.
+After `q`, even a raw `block new` with just the same root reattached the
+original reviewer and closed the fresh split. Rex returns the new ID before
+the redirect, so automation should use the action. A raw split with
+`--focus=false` left the shell focused when the reviewer was in another tab.
+
+Rex validates `block_type.options` on **restore** too. Requiring an editor
+made an older test block unavailable (`restore_failed`). Require only an
+absolute root, and validate or default the editor when opening it. The
+root-only fixture opened vi and the action-created reviewer opened nvim.
+
+The `create` callback runs again on plugin restart. Mark initialized blocks
+in persistent state and spare older bookmarks and hidden reviews. Defer
+sibling lookup until after creation and only redirect toward lower block
+IDs so two fresh splits cannot both close each other.

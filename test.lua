@@ -644,6 +644,11 @@ local function test_editor(files)
   require("rex_reviewer.navigation").show(block, { path = path, line = 2 })
   editor.open(block, session)
   assert(layer.layout.block.options.command[3] == root .. "/" .. path .. ":2")
+  -- Directly created blocks may predate the configured editor option.
+  block.options.editor, layer = nil, nil
+  editor.open(block, session)
+  local command = layer.layout.block.options.command
+  assert(command[1] == "vi" and command[2] == "+2" and command[4] == root .. "/" .. path)
   layer = nil
   write(path, "first\nchanged")
   editor.open(block, session)
@@ -657,7 +662,8 @@ local function test_editor(files)
 end
 
 local function test_placement()
-  local find = require("rex_reviewer.placement").find
+  local placement = require "rex_reviewer.placement"
+  local find = placement.find
   local function view(id, window)
     return { block_id = id, creator_name = "dev.rexreviewer", host_id = "local",
       window_id = window, placement = window and "placed" or "detached" }
@@ -674,6 +680,22 @@ local function test_placement()
   assert(find({ anchor, hidden, other, visible }, anchor, "/project", identify) == visible)
   assert(find({ anchor, wrong, second, hidden }, anchor, "/project", identify) == second)
   assert(find({ anchor, visible, wrong }, anchor, "/different", identify) == wrong)
+
+  -- A new reviewer must not redirect to itself or to a competing newer split.
+  local fresh, later = view("002", "one"), view("003", "one")
+  local older = view("001")
+  assert(not find({ fresh, later }, fresh, "/project", identify, fresh.block_id))
+  assert(find({ fresh, later, older }, fresh, "/project", identify, fresh.block_id) == older)
+
+  local checks = 0
+  local block = { state = {}, after = function() checks = checks + 1 end }
+  placement.created(block)
+  placement.created(block)
+  assert(checks == 1)
+  for _, state in ipairs({ { bookmark = "{}" }, { hidden_in = "one" } }) do
+    placement.created({ state = state, after = block.after })
+  end
+  assert(checks == 1)
 end
 
 local function test_resume()
