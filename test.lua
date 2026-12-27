@@ -676,6 +676,21 @@ end
 
 local function test_placement()
   local placement = require "rex_reviewer.placement"
+  local function local_action(ctx) return ctx.block_id end
+  local function remote_action(method, request)
+    assert(method == "client.action" and request.action == "show_code")
+    assert(request.session_id == "session" and request.block_id == "agent")
+    assert(not request.server and request.args.path == "sample.lua")
+    return { result = { block_id = "remote-review" } }
+  end
+  local show = placement.on_session("show_code", local_action, remote_action)
+  assert(show({ block_id = "local" }) == "local")
+  local ctx = { server = "sandbox", session_id = "session", block_id = "agent" }
+  assert(show(ctx, { path = "sample.lua" }).block_id == "remote-review")
+  local open = placement.on_session("open_review", local_action, function() return nil, "not installed" end)
+  local ok, err = pcall(open, ctx)
+  assert(not ok and err:find("not installed"))
+
   local find = placement.find
   local function view(id, window)
     return { block_id = id, creator_name = "dev.rexreviewer", host_id = "local",

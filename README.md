@@ -9,9 +9,68 @@ commit, the comparison starts from an empty tree.
 Collect comments across files and paste them into a chosen agent without
 submitting. See the [release sequence](docs/sequences/rex-reviewer.md).
 
+## Install
+
+You need Git and Rex with Lua block plugins. Tested on macOS with Rex Server
+and CLI `1.1.0-preview.4` (API 69). The syntax highlighter ships with the
+plugin. No separate Lua installation, editor or agent extension is required.
+
+1. Clone or copy this repository somewhere permanent. From its root, link
+   the **`rex_reviewer/` directory** beside Rex's `init.lua`. Use the config
+   path reported by `rex config check` if you have a custom location.
+
+   ```sh
+   rex_dir="${XDG_CONFIG_HOME:-$HOME/.config}/rex"
+   mkdir -p "$rex_dir"
+   ln -s "$PWD/rex_reviewer" "$rex_dir/"
+   ```
+
+2. Add this to `$rex_dir/init.lua` (create the file if missing). Keep any
+   existing settings. Don't load `dev.lua` or start a second server.
+
+   ```lua
+   require("rex_reviewer").setup {
+     key = "ctrl+shift+r", -- optional toggle
+     -- ask_key = "a",    -- opt in to immediate question submission
+   }
+   ```
+
+3. On the machine running that server, check and reload the config:
+
+   ```sh
+   rex config check && rex config reload
+   ```
+
+## Launch
+
+In a Rex terminal inside a Git worktree, run **`rex do open_review`**.
+This opens the reviewer on the right or focuses the existing one. Press
+`q` to hide it. Repeat the command to resume. With the example binding,
+`Ctrl+Shift+R` toggles it. In the command palette, look for **Open Worktree
+Reviewer** or **Toggle Review Changes**.
+
+**Using Add Remote Host on Mac?** [Rex loads desktop actions from its
+bundled server](https://www.superlogical.com/rex/docs/reference/lua#where-lua-runs),
+even for a remote session. Install on the Mac **and** the session server
+for desktop shortcuts and the palette. This also applies to a second local
+server connected by Unix socket. Installing only on the session server is
+enough for `rex do open_review` in that session.
+
+If the CLI works but the shortcut or palette is missing, run `rex actions`
+and `rex keymap` from a local terminal targeting the Mac's bundled server,
+not the remote session. Check for `open_review` and the binding to
+`review_changes`. Check the app's shortcut settings for overrides too.
+
+To update, pull changes in the checkout and reload the config. For
+module-only changes, run `rex do -e 'return rex.plugin.restart("dev.rexreviewer")'`
+in a Rex terminal. To uninstall, close reviewers with `Shift+Q`, remove the
+setup call, reload, then remove only the symlink.
+
+## Keys
+
 | Key | Action |
 | --- | --- |
-| `Ctrl+Shift+R` | Toggle the reviewer from a local terminal or the reviewer (change `key` in `dev.lua`) |
+| `Ctrl+Shift+R` | Toggle the reviewer with the example `key` setting |
 | `j` / `k`, arrows, Page Up / Down | Move through files or diff lines |
 | Enter or Tab | Switch between files and diff (one at a time below 62 columns) |
 | `h` / `l` or left / right | Pan long lines; `0` resets the pan |
@@ -247,8 +306,8 @@ version for manual use.
 
 ## Asking a question immediately
 
-The sandbox opts into `ask_key = "a"` in `dev.lua`. Omit that option for no
-default binding. Press `a` on a numbered line or visual selection and type
+Set `ask_key = "a"` in `setup` to enable this, as in the development
+sandbox. There is no default binding. Press `a` on a numbered line or visual selection and type
 your question first. Esc cancels.
 
 - **One matching agent:** Enter submits directly if the agent is ready.
@@ -293,9 +352,9 @@ In a second Rex window, use Add Remote Host with the printed `unix:///...`
 URL. Select `reviewer-sandbox` → `Sandbox`. Registering a CLI host alias alone
 didn't make the session visible in our Mac client. Remote Control isn't needed.
 
-From the sandbox terminal, `cd` to a worktree and press `Ctrl+Shift+R`.
-Alternatively, run `dev do -s reviewer-sandbox open_review` with the shell
-focused. A clean checkout shows **No uncommitted changes**.
+From the sandbox terminal, `cd` to a worktree and run `rex do open_review`.
+A clean checkout shows **No uncommitted changes**. The sandbox config alone
+does not install shortcuts in the Mac app (see [Launch](#launch)).
 
 Run `dev do -s reviewer-sandbox ./test.lua` from the checkout to exercise Git,
 patch parsing, highlighting, comments and simulated delivery in temporary

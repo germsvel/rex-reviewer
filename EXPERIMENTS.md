@@ -529,3 +529,26 @@ Using `interactive = true` for the default editor terminal let the user's
 shell set both before selecting a program. On the same sample line, `i`
 then started nvim instead of vim. Explicit argv settings still skip lookup.
 The selection script has fixed text: the file and line are separate arguments.
+
+## Y. Install beside an existing config and launch from the desktop
+
+Copied only the runtime tree to a temporary checkout outside this repository.
+A symlink named `rex_reviewer` beside a separate `init.lua` worked for both
+`require` and plugin startup. An existing action and binding still worked.
+In a fresh Git worktree, open, repeat, toggle, resume and show_code used the
+same reviewer. No development config or test receiver was needed.
+
+[Rex's execution model](https://www.superlogical.com/rex/docs/reference/lua#where-lua-runs)
+explains why a palette action can be missing despite a correct sandbox
+keymap. Mac uses its bundled server's config. When `ctx.server` is present,
+forward the action via `rex.call("client.action", ...)` to the session server.
+Do not pass the server selector again. This keeps worktree discovery,
+editor settings and trusted agent configuration on the destination host.
+
+On API 69, `client.keymap` returned the configured shortcut and palette
+titles without diagnostics. `client.action` with origins `key` and `palette`
+toggled and reopened the same reviewer. A script exercised the forwarding
+path against a real session action endpoint with a simulated remote context.
+These checks don't exercise the Mac app's physical shortcut, palette UI or
+cross-server relay. `rex send-key` to a block does not simulate the desktop
+dispatch of a named config action.

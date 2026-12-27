@@ -2,6 +2,19 @@ local placement = {}
 local creator = "dev.rexreviewer"
 local terminal = "com.superlogical.terminal"
 
+-- Desktop shortcuts and palette actions start on the app's bundled server.
+-- Run Git and use the editor/agent settings on the session's server instead.
+function placement.on_session(name, run, request)
+  return function(ctx, args)
+    if not ctx.server then return run(ctx, args) end
+    local reply, err = request("client.action", {
+      action = name, session_id = ctx.session_id, block_id = ctx.block_id, args = args,
+    })
+    assert(reply, "Reviewer on " .. ctx.server .. ": " .. tostring(err))
+    return reply.result
+  end
+end
+
 local function call(id, method, args)
   local result, err = rex.block.call(creator, method, { block_id = id, args = args })
   if not result and tostring(err):find("method not found", 1, true) then
