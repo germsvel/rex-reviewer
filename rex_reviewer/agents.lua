@@ -12,7 +12,9 @@ local function matches(app, process, extra)
   if not known[app] then return false end
   if process.name == app then return true end
   local script = process.script
-  if not script then return false end
+  -- Node agents can set their process title (argv0), leaving Rex no script
+  -- path. Never let that title override a conflicting script or a bare shell.
+  if not script then return process.name == "node" and process.argv0 == app end
   local name = script:match("([^/]+)$")
   if name == app or name == app .. ".js" then return true end
   return app == "pi" and script:match("/pi%-coding%-agent/dist/cli%.js$") ~= nil

@@ -84,6 +84,7 @@ feedback, copied text and agent pastes.
 ## Resume a review
 
 The shortcut toggles the reviewer for the terminal's worktree in this tab.
+The reviewer opens or resumes to the right of the invoking pane.
 Opening another worktree or reviewing in another tab gives you a separate
 view. A hidden reviewer pauses Git polling. Toggle it back to resume beside
 the invoking pane and reload pending comments. If its original tab has since
@@ -202,7 +203,9 @@ Use `r` in the picker to refresh the list.
 The picker looks for local terminals in this Rex session and Git worktree.
 It requires a single Rex program-status record whose owner matches the
 foreground process. It recognizes matching Pi, Claude, Codex, Gemini and
-OpenCode names or scripts, not arbitrary shells or servers. Agents without
+OpenCode names or scripts. When Rex reports Node without a script, the
+foreground process title (`argv0`) must exactly match the reported agent.
+A normal checkout works just like a linked worktree. Agents without
 status reporting or identifiable launchers may not appear. Names are not
 authentication: use this only with trusted local panes.
 

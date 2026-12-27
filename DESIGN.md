@@ -10,8 +10,8 @@ one worktree. Several features can be active at once.
 - The Git worktree owns the review, not the branch, agent, tab or Rex session.
   Resolve the invoking terminal's directory to its worktree root. Don't assume
   one repository per session or treat every terminal as a potential recipient.
-- Open on demand using a configurable shortcut. Split the invoking pane in the
-  natural direction (prefer Rex best fit) and focus the reviewer. It normally
+- Open on demand using a configurable shortcut. Split the invoking pane
+  left/right and focus the reviewer on the right. It normally
   stays open alongside the agent. Auto-opening is optional and must not steal
   focus, especially during scripted setup.
 - Toggle one reviewer per worktree per tab. Hide a visible match; otherwise

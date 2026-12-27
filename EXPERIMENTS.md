@@ -457,3 +457,15 @@ A missing executable leaves a terminal with the shell error visible. This
 is Rex's quick-failure behavior; leave dismissal to the user rather than
 closing a potentially repurposed terminal. These were headless CLI checks,
 not a visual check of the Mac floating layer.
+
+## S. Right-hand placement and Pi discovery
+
+Rex calls a left/right layout `horizontal`: the name describes the axis,
+not the divider. With a 50-column, 60-row terminal, both opening and
+resuming placed the focused reviewer on the right with the same block ID.
+
+In a normal checkout Rex reported Pi as foreground `node` with `argv0`
+set to `pi` and no script. Its one program-status record said `pi`, owned by
+the same Node PID. A read-only call to the updated picker found the live
+pane; no input was sent. Tests use fake delivery to check that changing the
+title after selection prevents a write.

@@ -52,9 +52,8 @@ function placement.toggle(ctx, agents, editor)
   local view = placement.find(blocks, anchor, root, call)
   if view and view.window_id then return call(view.block_id, "hide") end
 
-  local size = rex.block.call(terminal, "size", args)
-  local wide = not size or size.columns * (size.cell_width_px or 8) >= size.rows * (size.cell_height_px or 16)
-  local direction = wide and "horizontal" or "vertical"
+  -- Rex names the layout axis, not the divider: horizontal puts us on the right.
+  local direction = "horizontal"
   if view then
     local moved, failure = rex.session.move_block {
       block_id = view.block_id, anchor_block_id = ctx.block_id, direction = direction, side = "after",

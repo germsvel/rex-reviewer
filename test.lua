@@ -71,9 +71,19 @@ local function test_delivery(block)
   proc.cwd = root .. "/linked"
   assert(#list() == 0)
   proc.cwd = root
-  proc.script = "/bin/server.js"
+  assert(#list() == 1)
+  proc.argv0, proc.script = "pi", "/bin/server.js"
+  assert(#list() == 0) -- a title cannot override a conflicting script
+  proc.script, proc.path = nil, "/bin/node"
+  proc.argv0 = "node"
   assert(#list() == 0)
-  proc.script = "/bin/pi"
+  proc.argv0 = "pi"
+  record.owner.pid = 99
+  assert(#list() == 0)
+  record.owner.pid = proc.pid
+  proc.name, record.owner.name = "zsh", "zsh"
+  assert(#list() == 0)
+  proc.name, record.owner.name = "node", "node"
   local targets = list()
   assert(#targets == 1)
   function block:redraw() end
@@ -83,6 +93,9 @@ local function test_delivery(block)
     assert(writes == expected_writes and not c.picker and not c.sending)
     assert(#drafts.load(root).items == count and #c.store.items == count)
   end
+  proc.argv0 = "server"
+  attempt(2, 0) -- the foreground title changed after opening the picker
+  proc.argv0 = "pi"
   local other = drafts.load(root)
   drafts.save(other, { other.items[1] })
   c.picker = { targets = targets, index = 1 }
