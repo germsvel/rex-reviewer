@@ -469,3 +469,11 @@ set to `pi` and no script. Its one program-status record said `pi`, owned by
 the same Node PID. A read-only call to the updated picker found the live
 pane; no input was sent. Tests use fake delivery to check that changing the
 title after selection prevents a write.
+
+## T. One reviewer across tabs
+
+This supersedes Q's per-window lookup. On a disposable server, two terminals
+in the checkout root and a subdirectory in separate windows returned the
+same reviewer ID. After hiding it in the first window, toggling from the
+second restored that ID beside the second terminal. The session still had
+two terminals and one reviewer.

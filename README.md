@@ -83,12 +83,16 @@ feedback, copied text and agent pastes.
 
 ## Resume a review
 
-The shortcut toggles the reviewer for the terminal's worktree in this tab.
-The reviewer opens or resumes to the right of the invoking pane.
-Opening another worktree or reviewing in another tab gives you a separate
-view. A hidden reviewer pauses Git polling. Toggle it back to resume beside
-the invoking pane and reload pending comments. If its original tab has since
-closed, a hidden reviewer can be reused in another tab in the same session.
+Use `rex do review_changes` or the shortcut to reuse one reviewer per
+worktree in a Rex session. If it is visible in this tab, the command hides
+it. If it's visible in another tab, the command focuses it there. A new or
+hidden reviewer opens to the right of the invoking terminal, even if you
+hid it in a different tab. Hidden reviewers pause Git polling and reload
+pending comments on resume. Different worktrees keep separate reviewers.
+
+Use the action rather than `rex block new`, which bypasses reviewer lookup.
+If an older session already has duplicates, the action prefers a visible
+reviewer and leaves the other blocks intact.
 
 Rex saves the comparison, file, line, horizontal scroll, full-source position
 and pending-list position with the block. On restart it reads Git and drafts

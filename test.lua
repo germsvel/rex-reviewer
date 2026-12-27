@@ -628,14 +628,13 @@ local function test_placement()
   local hidden, second = view("hidden"), view("second")
   local wrong = view("wrong", "one")
   local function identify(id)
-    assert(id ~= "other", "Don't query or move a different window's visible review")
-    local windows = { hidden = "one", second = "two" }
-    return { root = id == "wrong" and "/different" or "/project", hidden_in = windows[id] }
+    return { root = id == "wrong" and "/different" or "/project" }
   end
-  assert(not find({ anchor, other, wrong, second }, anchor, "/project", identify))
-  assert(find({ anchor, other, wrong, second, hidden }, anchor, "/project", identify) == hidden)
-  assert(find({ anchor, hidden, visible }, anchor, "/project", identify) == visible)
-  assert(find({ anchor, second }, anchor, "/project", identify) == second) -- original window closed
+  assert(not find({ anchor, wrong }, anchor, "/project", identify))
+  assert(find({ anchor, other, wrong, second, hidden }, anchor, "/project", identify) == other)
+  assert(find({ anchor, hidden, other, visible }, anchor, "/project", identify) == visible)
+  assert(find({ anchor, wrong, second, hidden }, anchor, "/project", identify) == second)
+  assert(find({ anchor, visible, wrong }, anchor, "/different", identify) == wrong)
 end
 
 local function test_resume()

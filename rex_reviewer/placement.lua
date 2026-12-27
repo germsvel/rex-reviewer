@@ -11,26 +11,24 @@ local function call(id, method)
   return result
 end
 
--- A detached view belongs to the window it left, not the active window.
--- Prefer a visible match and never move a view out of another window.
+-- Older sessions can contain multiple views. Prefer the one in this tab,
+-- then another placed reviewer, then the newest hidden one.
 function placement.find(blocks, anchor, root, identify)
-  local hidden, orphan
-  local windows = {}
+  local placed, hidden
   for _, block in ipairs(blocks) do
-    if block.window_id then windows[block.window_id] = true end
-  end
-  for _, block in ipairs(blocks) do
-    if block.creator_name == creator and block.host_id == anchor.host_id and
-      (block.window_id == anchor.window_id or block.placement == "detached") then
+    if block.creator_name == creator and block.host_id == anchor.host_id then
       local info = identify(block.block_id, "identity")
       if info.root == root then
         if block.window_id == anchor.window_id then return block end
-        if info.hidden_in == anchor.window_id then hidden = block end
-        if info.hidden_in and not windows[info.hidden_in] then orphan = block end
+        if block.window_id then
+          placed = block
+        elseif not hidden or block.block_id > hidden.block_id then
+          hidden = block
+        end
       end
     end
   end
-  return hidden or orphan
+  return placed or hidden
 end
 
 function placement.toggle(ctx, agents, editor)
@@ -50,7 +48,11 @@ function placement.toggle(ctx, agents, editor)
   assert(result and result.ok, err or "No Git worktree at " .. cwd)
   local root = result.stdout:gsub("\n$", "")
   local view = placement.find(blocks, anchor, root, call)
-  if view and view.window_id then return call(view.block_id, "hide") end
+  if view and view.window_id then
+    if view.window_id == anchor.window_id then return call(view.block_id, "hide") end
+    assert(rex.session.focus_block { block_id = view.block_id })
+    return { block_ids = { view.block_id } }
+  end
 
   -- Rex names the layout axis, not the divider: horizontal puts us on the right.
   local direction = "horizontal"
