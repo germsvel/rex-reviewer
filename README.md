@@ -98,7 +98,7 @@ A new split for the same absolute root redirects to the existing reviewer
 and closes itself, so the ID returned by `block new` may be temporary.
 Use `rex do open_review --json` for the actual ID. If an older session
 already has duplicates, the actions prefer a visible reviewer and leave the
-other blocks intact. Reviewers without an editor setting use `vi`.
+other blocks intact. Reviewers without an editor setting use the environment.
 
 Rex saves the comparison, file, line, horizontal scroll, full-source position
 and pending-list position with the block. On restart it reads Git and drafts
@@ -137,8 +137,12 @@ editor is open in this tab refocuses it rather than launching another one.
 If the command fails immediately, Rex keeps the terminal open to show the
 error. Close that terminal with Rex's normal pane controls.
 
-The default is `vi`. Set `editor` in the reviewer's setup to use another
-terminal editor, for example:
+`i` uses the explicit `editor` setting first, then the first nonblank
+`$VISUAL` or `$EDITOR` in the terminal's interactive shell, then `vi`.
+Environment values are split on whitespace without evaluating shell
+expressions and receive `+LINE -- FILE`.
+For paths containing spaces or a different argument format, set `editor`
+explicitly:
 
 ```lua
 require("rex_reviewer").setup {
@@ -149,7 +153,7 @@ require("rex_reviewer").setup {
 
 Use a list of arguments, not a shell command. Both placeholders are required:
 `{line}` is one-based and `{file}` is the absolute worktree path. For Helix,
-use `{ "hx", "{file}:{line}" }`. The development config uses clean Neovim.
+use `{ "hx", "{file}:{line}" }`.
 Close the reviewer with `Shift+Q` and reopen after reloading a changed config.
 
 ## Show code from an agent

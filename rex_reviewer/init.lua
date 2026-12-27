@@ -3,7 +3,8 @@ local editor = require "rex_reviewer.editor"
 
 local function setup(options)
   options = options or {}
-  local command = editor.configure(options.editor)
+  local command
+  if options.editor ~= nil then command = editor.configure(options.editor) end
   rex.plugin { name = "dev.rexreviewer", module = "rex_reviewer.block" }
   rex.action {
     name = "open_review", title = "Open Worktree Reviewer",

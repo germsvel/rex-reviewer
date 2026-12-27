@@ -520,3 +520,12 @@ The `create` callback runs again on plugin restart. Mark initialized blocks
 in persistent state and spare older bookmarks and hidden reviews. Defer
 sibling lookup until after creation and only redirect toward lower block
 IDs so two fresh splits cannot both close each other.
+
+## X. Resolve the editor in the interactive terminal
+
+On a disposable server, `rex do` saw VISUAL and EDITOR set to nvim, but
+the plugin and config saw neither. A login shell alone also lacked them.
+Using `interactive = true` for the default editor terminal let the user's
+shell set both before selecting a program. On the same sample line, `i`
+then started nvim instead of vim. Explicit argv settings still skip lookup.
+The selection script has fixed text: the file and line are separate arguments.

@@ -1,8 +1,20 @@
 local git = require "rex_reviewer.git"
 local editor = {}
 
+-- The plugin may not inherit the user's interactive shell environment.
+-- Split simple flags without globbing or evaluating the variable as code.
+-- The line and path are separate arguments, never part of the script.
+local default_command = { "/bin/sh", "-c", [=[
+set -f
+for editor in "$VISUAL" "$EDITOR" vi; do
+  case "$editor" in
+    *[![:space:]]*) exec $editor "$@" ;;
+  esac
+done
+]=], "review-editor", "+{line}", "--", "{file}" }
+
 function editor.configure(args)
-  if args == nil then return { "vi", "+{line}", "--", "{file}" } end
+  if args == nil then return default_command end
   assert(type(args) == "table" and type(args[1]) == "string" and args[1] ~= "",
     "editor must be a program and argument list")
   local command = { args[1] }
@@ -72,7 +84,8 @@ local function open(self, session)
     layout = rex.layout.block {
       flavor = "com.superlogical.terminal.shell", label = "Review editor",
       options = {
-        cwd = root, command = expand(editor.configure(self.options.editor), path, line),
+        cwd = root, interactive = self.options.editor == nil,
+        command = expand(editor.configure(self.options.editor), path, line),
         exit = { on_completion = true },
       },
     },

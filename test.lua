@@ -600,7 +600,6 @@ end
 local function test_editor(files)
   local editor = require "rex_reviewer.editor"
   local review = require "rex_reviewer.review"
-  assert(editor.configure(nil)[1] == "vi")
   assert(not pcall(editor.configure, "nvim +{line} {file}"))
   assert(not pcall(editor.configure, { "vi", "{file}" }))
   assert(not pcall(editor.configure, { "vi", "+{line}" }))
@@ -648,7 +647,21 @@ local function test_editor(files)
   block.options.editor, layer = nil, nil
   editor.open(block, session)
   local command = layer.layout.block.options.command
-  assert(command[1] == "vi" and command[2] == "+2" and command[4] == root .. "/" .. path)
+  assert(layer.layout.block.options.interactive)
+  -- Stand in for vi without ever launching a real editor in the test.
+  exec({ "ln", "-s", "/bin/echo", "vi" }, root)
+  local function launched(visual, editor_value)
+    local result = assert(rex.exec(command, { cwd = root, timeout = 5, env = {
+      PATH = root, VISUAL = visual, EDITOR = editor_value,
+    } }))
+    assert(result.ok, result.stderr)
+    return result.stdout
+  end
+  local expected = "+2 -- " .. root .. "/" .. path .. "\n"
+  assert(launched("/bin/echo visual", "/bin/echo editor") == "visual " .. expected)
+  assert(launched("  ", "/bin/echo editor") == "editor " .. expected)
+  assert(launched(false, false) == expected)
+  assert(rex.fs.remove(root .. "/vi"))
   layer = nil
   write(path, "first\nchanged")
   editor.open(block, session)
