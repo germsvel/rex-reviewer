@@ -15,15 +15,21 @@ You need Git and Rex with Lua block plugins. Tested on macOS with Rex Server
 and CLI `1.1.0-preview.4` (API 69). The syntax highlighter ships with the
 plugin. No separate Lua installation, editor or agent extension is required.
 
-1. Clone or copy this repository somewhere permanent. From its root, link
-   the **`rex_reviewer/` directory** beside Rex's `init.lua`. Use the config
-   path reported by `rex config check` if you have a custom location.
+1. Keep the checkout outside your dotfiles. Clone into Rex's data directory
+   and link only the **`rex_reviewer/` module** beside Rex's `init.lua`.
+   If you use a custom config, set `rex_dir` to the directory containing
+   the file reported by `rex config check`.
 
    ```sh
    rex_dir="${XDG_CONFIG_HOME:-$HOME/.config}/rex"
-   mkdir -p "$rex_dir"
-   ln -s "$PWD/rex_reviewer" "$rex_dir/"
+   reviewer="${XDG_DATA_HOME:-$HOME/.local/share}/rex/plugins/rex-reviewer"
+   git clone https://github.com/germsvel/rex-reviewer.git "$reviewer"
+   mkdir -p "$rex_dir" && ln -s "$reviewer/rex_reviewer" "$rex_dir/"
    ```
+
+   If you already have a checkout, set `reviewer` to its absolute path
+   and skip the clone. Recreate the symlink on each machine rather than
+   committing its machine-specific target to your dotfiles.
 
 2. Add this to `$rex_dir/init.lua` (create the file if missing). Keep any
    existing settings. Don't load `dev.lua` or start a second server.
@@ -61,10 +67,11 @@ and `rex keymap` from a local terminal targeting the Mac's bundled server,
 not the remote session. Check for `open_review` and the binding to
 `review_changes`. Check the app's shortcut settings for overrides too.
 
-To update, pull changes in the checkout and reload the config. For
-module-only changes, run `rex do -e 'return rex.plugin.restart("dev.rexreviewer")'`
-in a Rex terminal. To uninstall, close reviewers with `Shift+Q`, remove the
-setup call, reload, then remove only the symlink.
+To update, run `git -C "$reviewer" pull --ff-only` using the checkout path
+from step 1, then `rex config reload`. For module-only changes, run
+`rex do -e 'return rex.plugin.restart("dev.rexreviewer")'` in a Rex terminal.
+To uninstall, close reviewers with `Shift+Q`, remove the setup call, reload,
+then remove only the `$rex_dir/rex_reviewer` symlink.
 
 ## Keys
 
