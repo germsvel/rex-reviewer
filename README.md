@@ -33,7 +33,7 @@ submitting. See the [release sequence](docs/sequences/rex-reviewer.md).
 | `y` / `Y` in pending | Copy one comment / all comments via Rex |
 | `s` | Paste pending comments without submitting |
 | `a` (opt-in) | Ask about the selected code and **submit** the question |
-| `j` / `k`, Enter in the picker | Choose and paste without submitting; Esc cancels |
+| `j` / `k`, Enter in the picker | Choose an agent and paste feedback (`s`) or submit a question (`a`); Esc cancels |
 | Esc | Clear the selection or leave pending comments |
 | `r` | Refresh now and reload saved comments |
 | `q` / `Shift+Q` | Hide this reviewer / close it and forget its position |
@@ -238,11 +238,18 @@ version for manual use.
 ## Asking a question immediately
 
 The sandbox opts into `ask_key = "a"` in `dev.lua`. Omit that option for no
-default binding. Press `a` on a numbered line or visual selection, choose
-a trusted agent with an **empty input prompt**, then press Enter to compose.
-Esc cancels. **Enter in the question field submits immediately** and focuses
-the agent pane. This sends the question, location and selected snippet, not
-pending comments or temporary explanations. It never clears the pending list.
+default binding. Press `a` on a numbered line or visual selection and type
+your question first. Esc cancels.
+
+- **One matching agent:** Enter submits directly if the agent is ready.
+- **Several matching agents:** Enter opens the picker. Choose with `j/k`
+  and press Enter to submit. Refreshing with `r` never submits.
+- **No matching agent:** nothing is sent.
+
+A successful submission focuses the agent pane. It includes the question,
+location and selected code, never pending comments or temporary explanations.
+It doesn't clear the pending list. Use only with a trusted agent and an
+**empty input prompt**.
 
 Rex cannot verify that the agent's prompt is empty. If another message is
 already typed or pasted there, submitting will include it. Use `s` instead

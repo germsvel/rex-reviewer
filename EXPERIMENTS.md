@@ -491,3 +491,13 @@ without a reviewer ID. The result identified the reviewer in another tab.
 An invocation from a subdirectory also resolved to that reviewer. Focus
 didn't change. With only a hidden reviewer, the action failed without
 reattaching it or creating a new one.
+
+## V. Compose before choosing an agent
+
+With one disposable receiver in the worktree, `v j a` on the sample opened
+the question prompt. Enter sent the question and lines 1–2 as one bracketed
+paste followed by one Return. With two receivers, Enter opened the picker
+instead. Choosing Beta sent the composed question once and focused Beta.
+A receiver outside the worktree was ignored. Automated checks also cover
+canceling, blocked agents and refreshing a picker down to a single target
+without submitting. No live agent was used.

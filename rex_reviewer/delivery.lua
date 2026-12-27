@@ -11,41 +11,54 @@ local function unchanged(self)
   return ok and current.path == store.path and current.raw == store.raw
 end
 
-local function choose(self, selection)
+local function choose(self, question, session, call)
   local c = self.cache
   if c.sending or c.refreshing then return end
   c.picker = nil
   feedback.reset(c)
-  if not selection then
+  if not question then
     if not c.store or #c.store.items == 0 then c.notice = "No pending comments · r refresh"; return end
     if not unchanged(self) then c.notice = "Drafts changed or unreadable · r refresh"; return end
     feedback.check(self)
   end
-  local result = rex.session.list_blocks {}
+  local result = session.list_blocks {}
   if not result then c.notice = "Cannot list agents"; return end
-  local path = selection and git.draft_path(self.options.root) or c.store.path
-  local targets = agents.list(path, self.options.agents, result.blocks, rex.block.call)
+  local path = question and git.draft_path(self.options.root) or c.store.path
+  local targets = agents.list(path, self.options.agents, result.blocks, call)
   if #targets == 0 then c.notice = "No agents in this worktree"; return end
-  c.picker = { targets = targets, index = 1, selection = selection, path = path }
+  c.picker = { targets = targets, index = 1, question = question, path = path }
 end
 
 function delivery.choose(self)
-  choose(self, nil)
+  choose(self, nil, rex.session, rex.block.call)
 end
 
-function delivery.ask(self)
-  local selection = feedback.selection(self.cache)
-  if selection then choose(self, selection) end
+function delivery.ask(self, session, call)
+  local c = self.cache
+  if c.sending or c.refreshing or c.prompting then return end
+  local selection = feedback.selection(c)
+  if not selection then return end
+
+  c.prompting = true
+  local question = self:input { title = "Ask · Enter submits if only one agent" }
+  c.prompting = nil
+  if not question or not question:match("%S") then return end
+  choose(self, {
+    location = comments.location(selection),
+    text = comments.question(selection, question),
+  }, session, call)
+  if c.picker and #c.picker.targets == 1 then
+    delivery.confirm(self, call, session.focus_block)
+  end
 end
 
-function delivery.refresh(self)
-  choose(self, self.cache.picker.selection)
+function delivery.refresh(self, session, call)
+  -- Refreshing a list is never consent to submit, even if one agent remains.
+  choose(self, self.cache.picker.question, session, call)
 end
 
 local function submit_question(self, picker, target, call, focus)
-  local question = self:input { title = "Submit question to " .. target.label }
-  if not question or not question:match("%S") then return end
-  local text = comments.question(picker.selection, question)
+  local text = picker.question.text
   local sent, reason = agents.deliver(target, picker.path, self.options.agents, text, call, "question")
   if not sent then return reason end
   local ok, result = pcall(focus, { block_id = target.block_id })
@@ -70,7 +83,7 @@ function delivery.confirm(self, call, focus)
   local target = picker.targets[picker.index]
   c.picker, c.sending = nil, true
   local ok, notice
-  if picker.selection then
+  if picker.question then
     ok, notice = pcall(submit_question, self, picker, target, call, focus)
   else
     ok, notice = pcall(paste_feedback, self, target, call)

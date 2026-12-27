@@ -130,8 +130,8 @@ end
 
 local function picker(c, frame)
   local targets, index = c.picker.targets, c.picker.index
-  local asking = c.picker.selection ~= nil
-  local title = asking and " Ask about " .. clean(comments.location(c.picker.selection))
+  local asking = c.picker.question
+  local title = asking and " Ask about " .. clean(asking.location)
     or " Paste feedback · " .. #c.store.items .. " pending · no submission"
   if not asking and c.stale_count > 0 then title = " " .. c.stale_count .. " stale ·" .. title end
   frame:print(1, 1, accent(title))
@@ -142,7 +142,7 @@ local function picker(c, frame)
       target.block_id:sub(-6), target.state, target.app, clean(target.label))
     frame:print(1, i - top + 2, (i == index and active or muted)(label))
   end
-  local action = asking and "Enter compose question" or "Enter paste"
+  local action = asking and "Enter submit question" or "Enter paste"
   frame:print(1, frame.height, accent(" " .. action .. "  Esc cancel  j/k choose  r refresh"))
 end
 

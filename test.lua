@@ -51,7 +51,7 @@ local function test_delivery(block)
   local bracketed, acknowledged, writes = true, false, 0
   local submitted, focused
   local function call(creator, method, args)
-    assert(creator == terminal and args.block_id == "agent")
+    assert(creator == terminal and (args.block_id == "agent" or args.block_id == "other"))
     if method == "program_status" then return { records = { record } } end
     if method == "process" then return { foreground = proc } end
     if method == "modes" then return { modes = { { name = "bracketed_paste", set = bracketed } } } end
@@ -103,15 +103,38 @@ local function test_delivery(block)
   assert(writes == 0 and #drafts.load(root).items == 1)
   drafts.save(other, c.store.items)
   c.store = drafts.load(root)
+  local prompts, listings = 0, 0
+  local session = {
+    list_blocks = function()
+      assert(not c.prompting and prompts > 0)
+      listings = listings + 1
+      return { blocks = panes }
+    end,
+    focus_block = function(args) focused = args.block_id; return {} end,
+  }
+  function block:input()
+    assert(c.prompting and not c.picker)
+    prompts = prompts + 1
+    return self.answer
+  end
+  c.pending = nil
+  c.source = { path = "other.lua", anchor = 1, cursor = 2, rows = {
+    { new = 5, mark = " ", text = "a" }, { new = 6, mark = " ", text = "b" },
+  } }
   local function ask(answer)
     block.answer = answer
-    c.picker = { targets = targets, index = 1, path = c.store.path,
-      selection = { path = "other.lua", new = 5, new_end = 6, snippet = " a\n b" } }
-    delivery.confirm(block, call, function(args) focused = args.block_id; return {} end)
+    delivery.ask(block, session, call)
+    assert(not c.prompting)
   end
   local raw = c.store.raw
   ask(nil)
-  assert(not submitted and not focused)
+  ask("  ")
+  assert(listings == 0 and not submitted and not focused and not c.picker)
+  local original = panes
+  panes = {}
+  ask("Anyone?")
+  assert(c.notice:find("No agents") and not submitted and not c.picker)
+  panes = original
   record.state = "blocked"
   ask("Explain this")
   assert(not submitted and not focused)
@@ -120,8 +143,24 @@ local function test_delivery(block)
   ask("Explain this")
   assert(focused == "agent" and submitted[2].key == "enter")
   assert(submitted[1].paste == 'Question about other.lua:5-6: Explain this (code: " a\\n b")')
-  assert(c.store.raw == raw and drafts.load(root).raw == raw)
+  assert(not c.picker and c.store.raw == raw and drafts.load(root).raw == raw)
   submitted, focused = nil, nil
+  panes[3] = { block_id = "other", creator_name = terminal, placement = "placed" }
+  ask("Why?")
+  assert(c.picker and #c.picker.targets == 2 and not submitted and not focused)
+  local composed = prompts
+  c.picker.index = 2
+  delivery.confirm(block, call, session.focus_block)
+  assert(prompts == composed and focused == "other" and submitted[1].paste:find("Why?", 1, true))
+  submitted, focused = nil, nil
+  ask("Still there?")
+  panes[3] = nil
+  delivery.refresh(block, session, call)
+  assert(#c.picker.targets == 1 and not submitted and not focused)
+  delivery.confirm(block, call, session.focus_block)
+  assert(focused == "agent" and submitted[1].paste:find("Still there?", 1, true))
+  assert(c.store.raw == raw and drafts.load(root).raw == raw)
+  submitted, focused, c.source = nil, nil, nil
   proc.pid, record.owner.pid = 43, 43
   attempt(2, 0)
   proc.pid, record.owner.pid = 42, 42

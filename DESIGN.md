@@ -36,10 +36,10 @@ one worktree. Several features can be active at once.
   Only edit live worktree lines. Let Rex handle focus when the editor exits
   so switching panes during an edit is respected. Neovim is not required.
 - `c` comments on the selection. `s` sends accumulated feedback to a chosen
-  agent as a paste, without submitting it. Keep drafts on failure. Allow an
-  explicit choice even with a preferred coordinator. Consider `a` only if it
-  stays simple: submit one question, focus the agent for conversation, and
-  leave pending comments alone.
+  agent as a paste, without submitting it. Keep drafts on failure.
+- `a` prompts for the question first. Submit directly to a lone matching
+  agent or let the user choose among several. Focus the agent for conversation
+  and leave pending comments alone.
 - An explicit request to show code in the reviewer should navigate immediately.
   Expose `show_code` through Rex discovery. Resolve the calling terminal's
   worktree without opening a pane or taking focus. Point to a range and attach a
