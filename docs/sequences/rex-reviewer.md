@@ -17,8 +17,6 @@ flowchart LR
   S11["11. Explore the full source"]
   S12["12. Resume a review"]
   S13["13. Edit and return"]
-  S14["14. Find files and code"]
-  S15["15. Review what changed since"]
   S1 --> S2
   S2 --> S3
   S1 --> S4
@@ -33,9 +31,6 @@ flowchart LR
   S10 --> S11
   S9 --> S12
   S11 --> S13
-  S11 --> S14
-  S9 --> S15
-  S12 --> S15
 ```
 
 ## Milestone 1 — Review and send feedback
@@ -122,20 +117,8 @@ Open the configured editor at the current file and line, then return to the upda
 
 Builds on: Slice 11
 
-## Milestone 4 — Complete the review experience
+## Next — Installation and distribution
 
-### Slice 14 — Find files and code
+Make the reviewer easy to install and launch on another computer. Verify the CLI, shortcut and command palette with a normal Rex configuration.
 
-Browse files, fuzzy-find by name and search the worktree to investigate related code.
-
-Builds on: Slice 11
-
-### Slice 15 — Review what changed since
-
-Mark files reviewed and inspect later changes separately from the full diff.
-
-Builds on: Slice 9, Slice 12
-
-## Deferred
-
-Last-turn review is deferred. Revisit it after using Git-based review in daily work; keep it independent of any particular agent.
+After distribution, consider last-turn review and changes since review. See [future ideas](../../IDEAS.md).

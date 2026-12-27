@@ -25,12 +25,12 @@ one worktree. Several features can be active at once.
 ## Read, discuss, revise
 
 - Start with Git boundaries: uncommitted, branch, and commit or range diffs.
-  Defer last-turn review until daily use shows a need. Don't require a Pi or
-  other agent-specific extension. A review can span many turns and commits.
-  Tracking reviewed content and changes since review is a later goal.
+  A review can span many turns and commits. Don't require a Pi or other
+  agent-specific extension. After distribution, consider [last-turn review
+  and changes since review](IDEAS.md).
 - Default to a unified diff and a left file navigator. Use native Rex rendering
   with familiar Vim motions and visual selections. `/` searches the current
-  view, never the whole worktree. Give project search a separate action.
+  view, never the whole worktree.
   Split diffs, language navigation and `gd` can wait.
 - Switch from patch to full source at the same line and back. Hand actual edits
   to the user's terminal editor in a temporary Rex layer at that location.

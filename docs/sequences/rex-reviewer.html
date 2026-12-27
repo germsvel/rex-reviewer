@@ -28,8 +28,6 @@ small{opacity:.8}figure{overflow:auto;margin:1em 0}
   S11["11. Explore the full source"]
   S12["12. Resume a review"]
   S13["13. Edit and return"]
-  S14["14. Find files and code"]
-  S15["15. Review what changed since"]
   S1 --> S2
   S2 --> S3
   S1 --> S4
@@ -43,10 +41,7 @@ small{opacity:.8}figure{overflow:auto;margin:1em 0}
   S6 --> S11
   S10 --> S11
   S9 --> S12
-  S11 --> S13
-  S11 --> S14
-  S9 --> S15
-  S12 --> S15</pre></figure>
+  S11 --> S13</pre></figure>
 <h2>Milestone 1 — Review and send feedback</h2>
 <article><h3>Slice 1 — Review uncommitted changes</h3><p>Open a focused reviewer from the invoking terminal, browse changed files on the left, and read unified, syntax-highlighted diffs with basic navigation and manual refresh.</p><small>Builds on: nothing — ships first</small></article>
 <article><h3>Slice 2 — Comment on code</h3><p>Select lines or ranges across files and add, edit, delete, or copy pending comments.</p><small>Builds on: Slice 1</small></article>
@@ -63,11 +58,9 @@ small{opacity:.8}figure{overflow:auto;margin:1em 0}
 <article><h3>Slice 11 — Explore the full source</h3><p>Toggle between patch and source at the same location, inspect surrounding code and comment on unchanged lines.</p><small>Builds on: Slice 6, Slice 10</small></article>
 <article><h3>Slice 12 — Resume a review</h3><p>Toggle the reviewer and restore worktree review state, including pending comments, after reopening.</p><small>Builds on: Slice 9</small></article>
 <article><h3>Slice 13 — Edit and return</h3><p>Open the configured editor at the current file and line, then return to the updated reviewer.</p><small>Builds on: Slice 11</small></article>
-<h2>Milestone 4 — Complete the review experience</h2>
-<article><h3>Slice 14 — Find files and code</h3><p>Browse files, fuzzy-find by name and search the worktree to investigate related code.</p><small>Builds on: Slice 11</small></article>
-<article><h3>Slice 15 — Review what changed since</h3><p>Mark files reviewed and inspect later changes separately from the full diff.</p><small>Builds on: Slice 9, Slice 12</small></article>
-<h2>Deferred</h2>
-<p>Last-turn review is deferred. Revisit it after using Git-based review in daily work; keep it independent of any particular agent.</p>
+<h2>Next — Installation and distribution</h2>
+<p>Make the reviewer easy to install and launch on another computer. Verify the CLI, shortcut and command palette with a normal Rex configuration.</p>
+<p>After distribution, consider last-turn review and changes since review. See <a href="../../IDEAS.md">future ideas</a>.</p>
 <script type="module">
 import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
 mermaid.initialize({startOnLoad:true,flowchart:{useMaxWidth:true}});
