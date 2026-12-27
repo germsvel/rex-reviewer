@@ -218,6 +218,7 @@ local function test_history(dir)
   local navigation = require "rex_reviewer.navigation"
   local review = require "rex_reviewer.review"
   local feedback = require "rex_reviewer.feedback"
+  local editor = require "rex_reviewer.editor"
   local block = source_block(dir, changes.files, 1, changes.base, single)
   local c = block.cache
   review.toggle(block)
@@ -227,12 +228,15 @@ local function test_history(dir)
   review.toggle(block)
   assert(not c.source and c.cursor == 2)
   c.cursor = 3
+  assert(not pcall(editor.target, c, dir))
   review.toggle(block)
   navigation.refresh(block, true)
+  assert(not pcall(editor.target, c, dir))
   assert(c.source.rows[1].text == "return 2" and c.source.rows[1].new == 1)
   assert(feedback.selection(c).revision == single.label)
   navigation.show(block, { path = "code.lua", line = 1 })
   assert(c.source.rows[1].text == "return 3" and not feedback.selection(c).revision)
+  assert(editor.target(c, dir) == dir .. "/code.lua")
   navigation.back(block)
   assert(c.source.rows[1].text == "return 2" and feedback.selection(c).revision == single.label)
   review.toggle(block)
@@ -541,6 +545,65 @@ local function test_refresh()
   assert(c.rows == rows)
 end
 
+local function test_editor(files)
+  local editor = require "rex_reviewer.editor"
+  local review = require "rex_reviewer.review"
+  assert(editor.configure(nil)[1] == "vi")
+  assert(not pcall(editor.configure, "nvim +{line} {file}"))
+  assert(not pcall(editor.configure, { "vi", "{file}" }))
+  assert(not pcall(editor.configure, { "vi", "+{line}" }))
+
+  local block = source_block(root, { files["sample.lua"] }, 1, git.changes(root).base)
+  block.id, block.state = "reviewer", {}
+  block.options.editor = editor.configure({ "my-editor", "--goto", "{file}:{line}" })
+  local c = block.cache
+  local blocks = { { block_id = block.id, window_id = "original" } }
+  local layer, focused
+  local session = {
+    list_blocks = function() return { blocks = blocks } end,
+    new_layer = function(opts) layer = opts; return { block_ids = { "editor" } } end,
+    focus_block = function(opts) focused = opts.block_id; return {} end,
+  }
+  for i, row in ipairs(c.rows) do if row.text == "removed" then c.cursor = i end end
+  editor.open(block, session)
+  assert(not layer and c.notice:find("Deleted"))
+  review.toggle(block)
+  editor.open(block, session)
+  assert(not layer and c.notice:find("read%-only"))
+  review.toggle(block)
+  c.cursor = c.cursor + 1
+  c.anchor = c.cursor
+  editor.open(block, session)
+  assert(layer.focus and layer.window_id == "original" and not c.anchor)
+  local options = layer.layout.block.options
+  assert(options.cwd == root and options.exit.on_completion)
+  assert(#options.command == 3 and options.command[3] == root .. "/sample.lua:7")
+  blocks[2] = { block_id = "editor", window_id = "original" }
+  layer = nil
+  editor.open(block, session)
+  assert(not layer and focused == "editor")
+  blocks[2].window_id, focused = "another", nil
+  editor.open(block, session)
+  assert(not layer and not focused and c.notice:find("elsewhere"))
+  blocks[2] = nil
+
+  local path = "-a file %1 {line} $(test).lua"
+  write(path, "first\nsecond")
+  require("rex_reviewer.navigation").show(block, { path = path, line = 2 })
+  editor.open(block, session)
+  assert(layer.layout.block.options.command[3] == root .. "/" .. path .. ":2")
+  layer = nil
+  write(path, "first\nchanged")
+  editor.open(block, session)
+  assert(not layer and c.notice:find("Source changed"))
+  review.poll(block)
+  session.new_layer = function() return nil, "Cannot start terminal" end
+  c.source.anchor = 1
+  editor.open(block, session)
+  assert(c.notice:find("Cannot start terminal") and c.source.anchor == 1 and not c.opening_editor)
+  assert(rex.fs.remove(root .. "/" .. path))
+end
+
 local function test_placement()
   local find = require("rex_reviewer.placement").find
   local function view(id, window)
@@ -676,6 +739,7 @@ local function test()
   assert(found["local two = 2"].new == 19 and found["local two = 2"].tokens[1] == "keyword")
   test_navigation()
   test_full_source(files)
+  test_editor(files)
   test_comments(files)
   test_branch()
   test_refresh()

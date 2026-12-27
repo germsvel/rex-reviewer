@@ -57,7 +57,8 @@ local function read(root, scope, previous, index, cached)
 end
 
 local function paused(c)
-  return c.picker or c.history or c.deleting or c.sending or c.prompting or (not c.pending and (c.source or c).anchor)
+  return c.picker or c.history or c.deleting or c.sending or c.prompting or c.opening_editor
+    or (not c.pending and (c.source or c).anchor)
 end
 
 -- Read a complete comparison before replacing anything the user can see.

@@ -199,6 +199,7 @@ local function source_view(c, frame, drafts)
   end
   local help = source.highlight and "Ctrl+O back  x dismiss" or "Ctrl+O back"
   if origin then help = "f patch  Ctrl+O back" end
+  if not (origin and origin.blob) then help = help .. "  i edit" end
   help = help .. "  j/k move  v range  c comment  p pending  r refresh"
   if source.anchor then help = "VISUAL  y yank  c comment  Esc cancel" end
   frame:print(1, frame.height, footer(c, help))
@@ -257,14 +258,15 @@ function view.draw(c, frame)
       end
     end
   end
-  local help = browsing and "Enter diff" or "f source  v range  c comment"
+  local edit = revision and "" or "  i edit"
+  local help = browsing and "Enter diff" or "f source" .. edit .. "  v range  c comment"
   local scopes = "m commits  " .. (revision and "u local  b branch" or (c.against and "u local" or "b branch"))
   if c.anchor then
     help = "VISUAL  y yank  c comment  Esc cancel"
   elseif w < 62 then
     help = help .. "  " .. scopes .. "  p pending"
   else
-    if w >= 112 then help = browsing and "j/k files  Enter diff" or "f source  v range  c comment  Tab files" end
+    if w >= 112 then help = browsing and "j/k files  Enter diff" or help .. "  Tab files" end
     local actions = "p pending (" .. #drafts .. ")  s send"
     help = scopes .. "  B base  " .. actions .. "  " .. help
   end

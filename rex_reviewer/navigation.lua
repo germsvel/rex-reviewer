@@ -46,7 +46,8 @@ end
 
 function navigation.show(self, args)
   local c = self.cache
-  assert(not (c.pending or c.history or c.picker or c.sending or c.refreshing or c.prompting), "Reviewer is busy")
+  assert(not (c.pending or c.history or c.picker or c.sending or c.refreshing or c.prompting or c.opening_editor),
+    "Reviewer is busy")
   local note = args.explanation
   if note ~= nil then
     assert(type(note) == "string" and note:match("%S") and #note <= 500, "Use a short explanation (1–500 bytes)")

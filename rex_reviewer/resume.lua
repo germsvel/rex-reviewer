@@ -60,7 +60,7 @@ end
 
 function resume.hide(self)
   local c = self.cache
-  assert(not (c.prompting or c.sending or c.refreshing), "Reviewer is busy")
+  assert(not (c.prompting or c.sending or c.refreshing or c.opening_editor), "Reviewer is busy")
   local blocks = assert(rex.session.list_blocks {}).blocks
   local window
   for _, block in ipairs(blocks) do

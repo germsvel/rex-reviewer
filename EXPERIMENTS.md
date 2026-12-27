@@ -438,3 +438,22 @@ trigger the first draw. Restarting the plugin also restored an uncommitted
 diff at line 5. In a disposable repository, editing a commented line while
 hidden showed the stale warning on resume. Shift+Q removed the block; a new
 one still read the draft. No feedback was sent.
+
+## R. Edit and return without swapping panes
+
+Unlike the swap probe in F, a focused `session.new_layer` can run the editor
+in the reviewer's window without moving the reviewer. Rex removes the layer
+on normal command exit. No plugin callback has to close a block or move focus.
+
+On an isolated Unix socket, clean Neovim opened `a file.lua` at line 2 from
+the diff. Saving and quitting restored the same reviewer ID and focus with
+the updated line. From full source it opened at line 3. Restarting the plugin,
+focusing the shell and then saving and quitting left focus on that shell;
+the reviewer refreshed underneath. Pressing `i` again reused an open editor.
+Manually closing the editor block and reopening also worked. The session
+returned to its original two blocks and one layer.
+
+A missing executable leaves a terminal with the shell error visible. This
+is Rex's quick-failure behavior; leave dismissal to the user rather than
+closing a potentially repurposed terminal. These were headless CLI checks,
+not a visual check of the Mac floating layer.

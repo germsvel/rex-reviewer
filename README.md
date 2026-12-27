@@ -25,6 +25,7 @@ submitting. See the [release sequence](docs/sequences/rex-reviewer.md).
 | `m` | Browse commits; Enter reviews one, `v` starts an inclusive range |
 | `Shift+B` | Set the base branch; submit an empty field for automatic detection |
 | `f` | Toggle between a numbered patch line and full source |
+| `i` | Edit the current worktree line in a floating terminal |
 | `v` | Start or clear a line selection in the diff; extend with `j` / `k` |
 | `c` | Comment on the current line or selection; Enter saves, Esc cancels |
 | `p` | Open or close pending comments across files |
@@ -110,6 +111,35 @@ Press `f` again to follow the cursor back to the patch. If Git omitted that
 line, the reviewer picks the nearest visible line on the same side. Use
 `Ctrl+O` to return to your original position instead. An existing visual
 selection in the patch is preserved on either return.
+
+## Edit and return
+
+Press `i` on a numbered worktree line in a diff or full source. The reviewer
+checks that the text still matches on disk before opening the editor. If it
+changed, refresh with `r` and choose the line again. Commit snapshots, deleted
+lines and original-file views are read-only.
+
+The editor runs in a floating Rex terminal. Save and quit to return; the
+reviewer picks up changes on its normal two-second refresh. If you moved to
+another pane, quitting won't pull focus back. Pressing `i` again while the
+editor is open in this tab refocuses it rather than launching another one.
+If the command fails immediately, Rex keeps the terminal open to show the
+error. Close that terminal with Rex's normal pane controls.
+
+The default is `vi`. Set `editor` in the reviewer's setup to use another
+terminal editor, for example:
+
+```lua
+require("rex_reviewer").setup {
+  key = "ctrl+shift+r",
+  editor = { "nvim", "+{line}", "--", "{file}" },
+}
+```
+
+Use a list of arguments, not a shell command. Both placeholders are required:
+`{line}` is one-based and `{file}` is the absolute worktree path. For Helix,
+use `{ "hx", "{file}:{line}" }`. The development config uses clean Neovim.
+Close the reviewer with `Shift+Q` and reopen after reloading a changed config.
 
 ## Show code from an agent
 

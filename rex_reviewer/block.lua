@@ -1,3 +1,4 @@
+local editor = require "rex_reviewer.editor"
 local resume = require "rex_reviewer.resume"
 local motion = require "rex_reviewer.motion"
 local git = require "rex_reviewer.git"
@@ -157,6 +158,9 @@ local methods = {
     args = { path = "string", line = "number", end_line = "number?", explanation = "string?" },
     run = navigation.show,
   },
+  edit = { title = "Edit Worktree Line", keys = "i", run = review_only(function(self)
+    editor.open(self, rex.session)
+  end) },
   source = { title = "Toggle Patch / Full Source", keys = "f", run = review_only(review.toggle) },
   dismiss = { title = "Dismiss Agent Highlight", keys = "x", run = review_only(navigation.dismiss) },
   back = { title = "Back to Previous Location", keys = "ctrl+o", run = review_only(navigation.back) },

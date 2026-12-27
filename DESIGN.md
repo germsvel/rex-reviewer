@@ -32,8 +32,9 @@ one worktree. Several features can be active at once.
   view, never the whole worktree. Give project search a separate action.
   Split diffs, language navigation and `gd` can wait.
 - Switch from patch to full source at the same line and back. Hand actual edits
-  to the user's editor at that location. Return to the refreshed review without
-  accumulating panes. Neovim is welcome but not required.
+  to the user's terminal editor in a temporary Rex layer at that location.
+  Only edit live worktree lines. Let Rex handle focus when the editor exits
+  so switching panes during an edit is respected. Neovim is not required.
 - `c` comments on the selection. `s` sends accumulated feedback to a chosen
   agent as a paste, without submitting it. Keep drafts on failure. Allow an
   explicit choice even with a preferred coordinator. Consider `a` only if it

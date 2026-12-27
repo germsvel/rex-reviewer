@@ -33,7 +33,7 @@ function placement.find(blocks, anchor, root, identify)
   return hidden or orphan
 end
 
-function placement.toggle(ctx, agents)
+function placement.toggle(ctx, agents, editor)
   local blocks = assert(rex.session.list_blocks {}).blocks
   local anchor
   for _, block in ipairs(blocks) do
@@ -67,7 +67,8 @@ function placement.toggle(ctx, agents)
   local split, failure = rex.session.new_split {
     anchor_id = ctx.block_id, direction = direction, side = "after", focus = true,
     layout = rex.layout.block {
-      flavor = "dev.rexreviewer.changes", label = "Review", options = { root = root, agents = agents },
+      flavor = "dev.rexreviewer.changes", label = "Review",
+      options = { root = root, agents = agents, editor = editor },
     },
   }
   assert(split, tostring(failure))
