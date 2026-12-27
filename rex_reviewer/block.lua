@@ -151,11 +151,20 @@ local function begin(self, count, prefix)
 end
 
 local methods = {
-  identity = { run = function(self) return { root = self.options.root, hidden_in = self.state.hidden_in } end },
-  resume = { run = resume.show },
+  identity = {
+    description = "Return this reviewer's absolute worktree root and, when hidden, its previous window ID (hidden_in).",
+    run = function(self) return { root = self.options.root, hidden_in = self.state.hidden_in } end,
+  },
+  resume = {
+    description = "Refresh a reattached reviewer. Use rex do review_changes from a terminal to open or resume one.",
+    run = resume.show,
+  },
   hide = { title = "Hide Reviewer", keys = "q", run = resume.hide },
   show = {
-    args = { path = "string", line = "number", end_line = "number?", explanation = "string?" },
+    description = "Show live worktree lines without taking focus. From the agent terminal prefer: "
+      .. "rex do show_code path=src/app.lua line=12 end_line=15. "
+      .. "For direct calls, use identity to verify the placed reviewer's root.",
+    args = require "rex_reviewer.show_args",
     run = navigation.show,
   },
   edit = { title = "Edit Worktree Line", keys = "i", run = review_only(function(self)
@@ -248,6 +257,7 @@ end
 rex.block_type {
   name = "dev.rexreviewer.changes",
   title = "Review Changes",
+  description = "Git worktree reviewer. Use rex do review_changes to reuse a reviewer, not block new. Agents: rex do show_code path=src/app.lua line=12.",
   methods = methods,
   draw = function(self, frame)
     local c = self.cache

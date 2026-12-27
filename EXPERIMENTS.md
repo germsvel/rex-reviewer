@@ -477,3 +477,17 @@ in the checkout root and a subdirectory in separate windows returned the
 same reviewer ID. After hiding it in the first window, toggling from the
 second restored that ID beside the second terminal. The session still had
 two terminals and one reviewer.
+
+## U. Agent discovery through Rex
+
+Rex API 69 exposes a block type's description in `rex block types --json`,
+and a method's description and JSON Schema in `rex api describe`. The
+`show_code` action and the `show` method share that schema. Use
+`rex actions --json` to see the action's example. Existing blocks keep
+their original method metadata in `block inspect` after a config reload.
+
+On a disposable server, an unfocused terminal ran `rex do show_code`
+without a reviewer ID. The result identified the reviewer in another tab.
+An invocation from a subdirectory also resolved to that reviewer. Focus
+didn't change. With only a hidden reviewer, the action failed without
+reattaching it or creating a new one.

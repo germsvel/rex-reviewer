@@ -40,8 +40,9 @@ one worktree. Several features can be active at once.
   explicit choice even with a preferred coordinator. Consider `a` only if it
   stays simple: submit one question, focus the agent for conversation, and
   leave pending comments alone.
-- An explicit request like “show me the code” should navigate immediately,
-  without a confirmation dialog. Let agents point to a range and attach a
+- An explicit request to show code in the reviewer should navigate immediately.
+  Expose `show_code` through Rex discovery. Resolve the calling terminal's
+  worktree without opening a pane or taking focus. Point to a range and attach a
   temporary explanation distinct from user comments. Preserve a way back.
   Don't let unrelated background work hijack the view. Guided tours and
   imported agent findings are later possibilities. See [IDEAS.md](IDEAS.md).

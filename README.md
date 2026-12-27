@@ -148,17 +148,30 @@ Close the reviewer with `Shift+Q` and reopen after reloading a changed config.
 
 ## Show code from an agent
 
-With a reviewer open, target its block ID explicitly. For example, from
-the sandbox (using the `dev` function below):
+When asked to show code in the reviewer, run this from the agent's Rex
+terminal in the same worktree. No reviewer ID or agent extension is needed.
 
 ```sh
-dev block ls -s reviewer-sandbox
-dev block call -s reviewer-sandbox -b REVIEW_ID show '{"path":"rex_reviewer/git.lua","line":23,"end_line":28}'
+rex do show_code path=rex_reviewer/git.lua line=23 end_line=28 explanation='How the base is chosen'
 ```
 
-Use the `dev.rexreviewer.changes` block for that worktree. This opens the
-current file in the reviewer, even from a historical diff, without changing
-pane focus. Lines are one-based and inclusive; omit `end_line` for one line.
+Use a path relative to the worktree root, even from a subdirectory. Lines
+are one-based and inclusive; omit `end_line` for one line. This shows live
+source even during a historical review. It doesn't take focus or switch
+tabs. Add `--json` for the target block ID and `other_tab` flag. If there's
+no open reviewer, ask the user to run `rex do review_changes`. Don't use
+`rex block new` or toggle a reviewer on the user's behalf.
+
+Discover the action with `rex actions --json` and inspect the arguments with
+`rex api describe dev.rexreviewer.show`. For explicit targeting, use
+`rex block ls`, look for a **placed** `dev.rexreviewer.changes` block and
+verify its worktree before calling it:
+
+```sh
+rex block call -b REVIEW_ID identity
+rex block call -b REVIEW_ID show '{"path":"rex_reviewer/git.lua","line":23,"end_line":28}'
+```
+
 Only tracked or non-ignored worktree files are eligible. Symlinks, binary
 files, files over 1 MiB and files over 20,000 lines are refused.
 
