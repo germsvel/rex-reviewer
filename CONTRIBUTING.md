@@ -3,8 +3,8 @@
 Start with [the user guide](docs/guide.md) and [design decisions](DESIGN.md).
 The plugin lives under `rex_reviewer/`. The entry point, `init.lua`, registers
 Rex actions. `block.lua` handles keys and `view.lua` draws the interface.
-The [experiment notes](docs/experiments.md) record what worked in Rex,
-including the trade-offs behind the current design.
+The [technical notes](docs/technical-notes.md) cover Rex lifecycle quirks,
+highlighting, agent delivery and possible last-turn review boundaries.
 
 ## Run a separate development server
 

@@ -6,7 +6,7 @@
   Show those edits even without a commit. Investigate how to capture a
   reliable starting point without requiring an agent-specific extension,
   especially when several agents share a worktree. See the
-  [turn boundary experiments](experiments.md#l-what-starts-a-last-turn-review).
+  [notes on turn boundaries](technical-notes.md#last-turn-review).
 - **Changes since review** (formerly Slice 15): What changed since I last
   reviewed this file? Let the reviewer mark a file as reviewed, flag
   subsequent edits and show just those changes alongside the full diff.

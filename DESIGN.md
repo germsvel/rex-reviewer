@@ -59,13 +59,13 @@ Elixir inside HEEx, including templates inside Elixir source.
 Tokenize each side of a patch independently. Keep token spans separate from
 Rex styles so the renderer can layer diff backgrounds and selections over
 syntax colors. Fall back to plain text for unsupported languages. See
-[experiment J](docs/experiments.md#j-lite-xl-tokenizer-in-the-same-rex-runtime)
-for the compatibility patch and remaining Unicode and regex limitations.
+[highlighting notes](docs/technical-notes.md#highlighting-and-refresh)
+for Lua compatibility and display limitations.
 
 ## Public plugin conventions
 
 Separate actions from bindings. Prefer Rex shortcuts and palette integration,
 with configurable defaults and no mandatory leader. Exact bindings beyond the
 core review flow are provisional. Avoid dependencies on personal dotfiles or a
-particular agent. See [experiment notes](docs/experiments.md) for the
-trade-offs behind these decisions.
+particular agent. See [technical notes](docs/technical-notes.md) for
+Rex lifecycle and delivery constraints.

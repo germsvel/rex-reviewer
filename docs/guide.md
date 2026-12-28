@@ -25,8 +25,17 @@ not the remote session. Check for `open_review` and the binding to
 ## Update or uninstall
 
 To update, run `git -C "$reviewer" pull --ff-only` using the checkout path
-from [installation](../README.md#install), then `rex config reload`. For module-only changes, run
-`rex do -e 'return rex.plugin.restart("dev.rexreviewer")'` in a Rex terminal.
+from [installation](../README.md#install), then `rex config reload`.
+
+If the reviewer still behaves like the old version, check `rex server status --json`
+for `update_pending: true` on `dev.rexreviewer`. Hiding or closing the reviewer
+doesn't reload the plugin. To load changed Lua modules, restart just the
+plugin from a Rex terminal on the server running the reviewer:
+
+```sh
+rex do -e 'return rex.plugin.restart("dev.rexreviewer")'
+```
+
 To uninstall, close reviewers with `Shift+Q`, remove the setup call, reload,
 then remove only the `$rex_dir/rex_reviewer` symlink. The checkout and your
 Rex configuration are separate.
