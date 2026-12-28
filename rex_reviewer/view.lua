@@ -142,7 +142,7 @@ local function picker(c, frame)
       target.block_id:sub(-6), target.state, target.app, clean(target.label))
     frame:print(1, i - top + 2, (i == index and active or muted)(label))
   end
-  local action = asking and "Enter submit question" or "Enter paste"
+  local action = asking and "Enter submit question" or "Enter paste & focus"
   frame:print(1, frame.height, accent(" " .. action .. "  Esc cancel  j/k choose  r refresh"))
 end
 

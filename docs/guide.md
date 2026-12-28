@@ -256,9 +256,13 @@ press `r` to reload another view's edits.
 ## Sending feedback
 
 Press `s` in the diff or pending list. Check the pane label, short block ID
-and status, then press Enter to paste. **Enter in the picker does not submit
-the agent's prompt.** Review the text in the agent pane and submit it yourself.
-Use `r` in the picker to refresh the list.
+and status, then press Enter to paste and focus the agent. **Enter in the
+picker does not submit the agent's prompt.** Edit the text or press Enter
+again to submit. Use `r` in the picker to refresh the list.
+
+If the paste fails or is uncertain, focus stays in the reviewer and drafts
+are kept. If the paste succeeds but focus fails, switch to the agent manually
+and check its prompt before trying again.
 
 The picker looks for local terminals in this Rex session and Git worktree.
 It requires a single Rex program-status record whose owner matches the

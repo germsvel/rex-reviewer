@@ -66,8 +66,9 @@ checkout, try `m` followed by Enter to read the latest commit.
 3. **Check your feedback.** Press `p` to see all pending comments. Use `e` to
    edit, `dd` to delete, or `Y` to copy the whole review.
 4. **Hand it back.** Press `s`, choose a trusted agent in the same Rex session
-   and worktree, and press Enter to paste. Inspect the prompt and submit it
-   yourself. If the agent isn’t listed, [check how detection works](docs/guide.md#sending-feedback).
+   and worktree, and press Enter to paste. Focus moves to the agent’s prompt.
+   Add a note or press Enter again to submit. If the agent isn’t listed,
+   [check how detection works](docs/guide.md#sending-feedback).
 
 Press `q` to hide the reviewer. Run `rex do open_review` again to resume,
 even from another tab. Drafts and code snippets stay in the worktree’s Git

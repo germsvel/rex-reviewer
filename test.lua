@@ -87,9 +87,11 @@ local function test_delivery(block)
   local targets = list()
   assert(#targets == 1)
   function block:redraw() end
-  local function attempt(count, expected_writes)
+  local function focus(args) focused = args.block_id; return {} end
+  local function attempt(count, expected_writes, focus_block)
     c.picker = { targets = targets, index = 1 }
-    delivery.confirm(block, call)
+    delivery.confirm(block, call, focus_block or focus)
+    if count > 0 then assert(not focused) end
     assert(writes == expected_writes and not c.picker and not c.sending)
     assert(#drafts.load(root).items == count and #c.store.items == count)
   end
@@ -99,8 +101,8 @@ local function test_delivery(block)
   local other = drafts.load(root)
   drafts.save(other, { other.items[1] })
   c.picker = { targets = targets, index = 1 }
-  delivery.confirm(block, call)
-  assert(writes == 0 and #drafts.load(root).items == 1)
+  delivery.confirm(block, call, focus)
+  assert(not focused and writes == 0 and #drafts.load(root).items == 1)
   drafts.save(other, c.store.items)
   c.store = drafts.load(root)
   local prompts, listings = 0, 0
@@ -110,7 +112,7 @@ local function test_delivery(block)
       listings = listings + 1
       return { blocks = panes }
     end,
-    focus_block = function(args) focused = args.block_id; return {} end,
+    focus_block = focus,
   }
   function block:input()
     assert(c.prompting and not c.picker)
@@ -171,8 +173,15 @@ local function test_delivery(block)
   bracketed = true
   attempt(2, 1) -- no receipt, no automatic retry
   acknowledged = true
+  local batch = c.store.items
   attempt(0, 2)
-  assert(not submitted and not focused)
+  assert(not submitted and focused == "agent")
+
+  -- Losing the pane after a confirmed paste must not encourage a retry.
+  focused = nil
+  drafts.save(c.store, batch)
+  attempt(0, 3, function() error("pane closed") end)
+  assert(not submitted and c.notice:find("Pasted, not submitted") and c.notice:find("could not focus"))
 end
 
 local function test_comments(files)

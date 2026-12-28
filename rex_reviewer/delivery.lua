@@ -57,24 +57,30 @@ function delivery.refresh(self, session, call)
   choose(self, self.cache.picker.question, session, call)
 end
 
+-- Once Rex acknowledges the write, a focus failure is not a delivery failure.
+local function focus_agent(target, focus)
+  local ok, result = pcall(focus, { block_id = target.block_id })
+  if not ok or not result then return "could not focus agent" end
+  return target.label
+end
+
 local function submit_question(self, picker, target, call, focus)
   local text = picker.question.text
   local sent, reason = agents.deliver(target, picker.path, self.options.agents, text, call, "question")
   if not sent then return reason end
-  local ok, result = pcall(focus, { block_id = target.block_id })
-  if not ok or not result then return "Question submitted · could not focus agent" end
-  return "Question submitted · " .. target.label
+  return "Question submitted · " .. focus_agent(target, focus)
 end
 
-local function paste_feedback(self, target, call)
+local function paste_feedback(self, target, call, focus)
   local c = self.cache
   if not unchanged(self) then return "Drafts changed or unreadable · r refresh" end
   local text = comments.batch(c.store.items)
   local sent, reason = agents.deliver(target, c.store.path, self.options.agents, text, call, "feedback")
   if not sent then return reason .. " · drafts kept" end
+  local destination = focus_agent(target, focus)
   if not pcall(drafts.save, c.store, {}) then return "Pasted! Drafts not cleared · check before retrying" end
   c.choice, c.pending, c.stale, c.stale_count = 1, nil, nil, 0
-  return "Pasted, not submitted · " .. target.label
+  return "Pasted, not submitted · " .. destination
 end
 
 function delivery.confirm(self, call, focus)
@@ -86,7 +92,7 @@ function delivery.confirm(self, call, focus)
   if picker.question then
     ok, notice = pcall(submit_question, self, picker, target, call, focus)
   else
-    ok, notice = pcall(paste_feedback, self, target, call)
+    ok, notice = pcall(paste_feedback, self, target, call, focus)
   end
   if not ok then notice = "Check agent: delivery failed · drafts kept" end
   c.notice, c.sending = notice, nil

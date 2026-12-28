@@ -483,3 +483,11 @@ path against a real session action endpoint with a simulated remote context.
 These checks don't exercise the Mac app's physical shortcut, palette UI or
 cross-server relay. `rex send-key` to a block does not simulate the desktop
 dispatch of a named config action.
+
+## Z. Focus after pasting feedback
+
+With two disposable receivers in one worktree, choosing the second from
+the pending list moved focus to its block. It received one bracketed paste
+and no Return. The first receiver received nothing and the saved draft
+list was empty. Automated checks cover uncertain writes (no focus change)
+and a failed focus call after a confirmed paste (no retry).
