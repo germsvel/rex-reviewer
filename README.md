@@ -46,10 +46,6 @@ Rex’s Lua runtime and includes its own syntax highlighter.
    rex config check && rex config reload
    ```
 
-Using **Add Remote Host** on Mac? The CLI needs the plugin on the session
-server. For shortcuts and palette actions, [install it on the Mac too](docs/guide.md#launch).
-See also [update and uninstall instructions](docs/guide.md#update-or-uninstall).
-
 ## Your first review
 
 From a Rex terminal in a Git worktree, run:
