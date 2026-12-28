@@ -121,4 +121,4 @@ Builds on: Slice 11
 
 Make the reviewer easy to install and launch on another computer. Verify the CLI, shortcut and command palette with a normal Rex configuration.
 
-After distribution, consider last-turn review and changes since review. See [future ideas](../../IDEAS.md).
+After distribution, consider last-turn review and changes since review. See [future ideas](../ideas.md).

@@ -27,7 +27,7 @@ one worktree. Several features can be active at once.
 - Start with Git boundaries: uncommitted, branch, and commit or range diffs.
   A review can span many turns and commits. Don't require a Pi or other
   agent-specific extension. After distribution, consider [last-turn review
-  and changes since review](IDEAS.md).
+  and changes since review](docs/ideas.md).
 - Default to a unified diff and a left file navigator. Use native Rex rendering
   with familiar Vim motions and visual selections. `/` searches the current
   view, never the whole worktree.
@@ -46,7 +46,7 @@ one worktree. Several features can be active at once.
   worktree without opening a pane or taking focus. Point to a range and attach a
   temporary explanation distinct from user comments. Preserve a way back.
   Don't let unrelated background work hijack the view. Guided tours and
-  imported agent findings are later possibilities. See [IDEAS.md](IDEAS.md).
+  imported agent findings are later possibilities. See [future ideas](docs/ideas.md).
 
 ## Syntax highlighting
 
@@ -58,7 +58,7 @@ Elixir inside HEEx, including templates inside Elixir source.
 Tokenize each side of a patch independently. Keep token spans separate from
 Rex styles so the renderer can layer diff backgrounds and selections over
 syntax colors. Fall back to plain text for unsupported languages. See
-[experiment J](EXPERIMENTS.md#j-lite-xl-tokenizer-in-the-same-rex-runtime)
+[experiment J](docs/experiments.md#j-lite-xl-tokenizer-in-the-same-rex-runtime)
 for the compatibility patch and remaining Unicode and regex limitations.
 
 ## Public plugin conventions
@@ -66,5 +66,5 @@ for the compatibility patch and remaining Unicode and regex limitations.
 Separate actions from bindings. Prefer Rex shortcuts and palette integration,
 with configurable defaults and no mandatory leader. Exact bindings beyond the
 core review flow are provisional. Avoid dependencies on personal dotfiles or a
-particular agent. The experiments in this checkout are disposable; see
-[EXPERIMENTS.md](EXPERIMENTS.md) for what has actually been demonstrated.
+particular agent. See [experiment notes](docs/experiments.md) for the
+trade-offs behind these decisions.

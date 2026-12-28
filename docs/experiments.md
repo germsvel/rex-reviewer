@@ -1,7 +1,9 @@
 # Rex block experiments
 
-Observed on macOS, server 1.1.0-preview.4, API 69. See [README](README.md)
-for the isolated server and CLI smoke tests.
+Observed on macOS, server 1.1.0-preview.4, API 69. These are historical
+notes, not setup instructions. Sections A–J refer to retired prototypes
+available at commit `9d84523`. Later findings supersede earlier ones.
+See [the README](../README.md) for current behavior.
 
 ## A. Git and files
 
@@ -41,22 +43,10 @@ Pi reported its app and working state on the main server. We tested writes
 **only** with two disposable terminals advertising `app=review-probe`. The
 fixture uses Python 3 and macOS terminal APIs; it's not a runtime dependency.
 
-From the checkout, with the README's dev function and sandbox shell ID:
-
-```sh
-dev split -s reviewer-sandbox -b SHELL_ID --split below --label Alpha --shell=none -- /usr/bin/python3 "$PWD/receiver.py"
-# Repeat with --label Beta.
-```
-
-1. In the reviewer press `r f v j c`, type a comment, then Enter. This probe
-   holds **one** draft; a new comment replaces it. The draft includes a snapshot
-   of the selected lines. It doesn't follow later edits.
-2. Press `s`. The plugin runtime had no `rex.ui`, so we draw the picker in the
-   block; `self:input` provides the comment field. Use j/k and Enter or Esc.
-3. While the picker is open press `b` in Alpha to simulate a permission prompt.
-   Try delivering to Alpha: the block rechecks status and keeps the draft.
-4. Choose Beta. Its screen should show one paste with embedded newlines and
-   no extra Return. Press `i` in Alpha to go idle. `q` closes a fixture.
+The first prototype held one draft. Its agent picker used the block's
+own renderer because the plugin runtime lacked `rex.ui`. Changing one
+receiver's status to blocked after opening the picker kept the draft.
+Choosing the other receiver sent the paste without Return.
 
 Verified the above with CLI key events and receiver captures. The input call
 uses one `parts = { { paste = text } }` and no Enter. Success means Rex accepted
@@ -96,34 +86,8 @@ accurate turn boundary with real agents, not rendering the diff.
 
 ## E–G. Workspace, editor and native actions
 
-The [second probe](experiments/init.lua) is independent of the diff viewer.
-We tested the server and CLI headlessly, not the Mac palette or visual layout.
-From the checkout root use a **fresh** local socket and local state (not your
-everyday server). Requires Git and Neovim on the login shell's PATH.
-
-```sh
-mkdir -p .rex-state
-socket="unix://$PWD/.rex-state/placement.sock"
-probe() { rex -S "$socket" --autostart=false "$@"; }
-rex -S "$socket" server start --state-dir "$PWD/.rex-state/placement" --config "$PWD/experiments/init.lua"
-probe server status
-probe new placement -c "$PWD/experiments"
-probe block ls -s placement
-# Substitute IDs from block ls for SHELL_ID and VIEW_ID.
-probe do -s placement -b SHELL_ID open_review
-probe block ls -s placement
-probe keymap
-probe actions
-probe block call -s placement -b VIEW_ID resize '{"columns":80,"rows":12}'
-probe block call -s placement -b VIEW_ID show '{"line":2}'
-probe block call -s placement -b VIEW_ID format
-probe send-key -s placement -b VIEW_ID i
-probe block ls -s placement
-```
-
-Edit only the fixture, save and quit Neovim. Inspect the blocks and reviewer
-format again. Stop the disposable instance with `probe server stop` after
-checking its listener and sessions. Stopping it ends programs on that server.
+The second probe tested the server and CLI headlessly, not the Mac
+palette or visual layout.
 
 ### E. Workspace
 
@@ -180,32 +144,12 @@ is a more portable precedent. [Lite XL's tokenizer](https://github.com/lite-xl/l
 also uses editor-specific Unicode, regex and timing APIs. No upstream
 tokenizer or grammar is vendored in this experiment.
 
-[lexer.lua](experiments/syntax/lexer.lua) uses Lua patterns and carries lexical
-state across lines. [view.lua](experiments/syntax/view.lua) prepares spans
+The prototype lexer uses Lua patterns and carries lexical
+state across lines. The view prepares spans
 before drawing and combines foreground and patch background in one Rex style.
 Scan the old and new sources independently before mapping hunks: the same
 Elixir keyword can be inside a heredoc on one side and code on the other.
 Cache source spans separately from the diff so toggling the view can reuse them.
-
-### Repeat the probe
-
-From the checkout (use a fresh socket and state directory):
-
-```sh
-mkdir -p .rex-state
-socket="unix://$PWD/.rex-state/syntax.sock"
-syn() { rex -S "$socket" --autostart=false "$@"; }
-rex -S "$socket" server start --state-dir "$PWD/.rex-state/syntax" --config "$PWD/experiments/syntax/init.lua"
-syn server status
-syn new syntax-test
-syn block ls -s syntax-test
-# Replace SHELL_ID and VIEW_ID with IDs from the listing and creation result.
-syn block new dev.syntaxprobe.diff -s syntax-test -b SHELL_ID
-syn block call -s syntax-test -b VIEW_ID resize '{"columns":78,"rows":12}'
-syn capture -s syntax-test -b VIEW_ID --format=vt
-syn block call -s syntax-test -b VIEW_ID check '{"copies":40}'
-syn server stop
-```
 
 Observed ten sample rows (Elixir, HEEx, Lua and TypeScript), seven foreground
 colors and two backgrounds in VT capture. The check reassembled each line of
@@ -230,7 +174,7 @@ but we found no method to return syntax tokens or highlight arbitrary source.
 `rex.tui.style`, `frame:print` and `rex.text.width` can handle the display.
 Use the native viewer for previews, not as a dependency for line annotations.
 
-[The Lite probe](experiments/lite/view.lua) runs the original tokenizer with
+The Lite probe runs the original tokenizer with
 an eight-line replacement for the editor's syntax registry. No command,
 native library or separate Lua installation is needed for highlighting.
 The bundled upstream code is MIT licensed, with notices in each vendor directory:
@@ -243,9 +187,6 @@ The bundled upstream code is MIT licensed, with notices in each vendor directory
   `vendor/xl/`. The separate rxi/lite-plugins repository had no detectable
   repository license, so we didn't copy from it.
 
-To reproduce section H with this probe, substitute `experiments/lite/init.lua`
-and `dev.liteprobe.diff`. Use a fresh socket/state directory and server.
-Additionally run `syn block call -s syntax-test -b VIEW_ID inspect_tokens`.
 If you change only a required Lua module, check the plugin PID: config reload
 alone didn't pick up a dependency edit until we changed the entry file.
 
@@ -265,21 +206,11 @@ long lines before using this on arbitrary diffs. No production integration yet.
 
 ## J. Lite XL tokenizer in the same Rex runtime
 
-Use the section H setup with `experiments/lite/xl-init.lua` and
-`dev.xlprobe.diff` instead of the syntax probe. On a fresh block try:
-
-```sh
-syn block call -s syntax-test -b VIEW_ID examples
-syn block call -s syntax-test -b VIEW_ID long_line
-syn block call -s syntax-test -b VIEW_ID bench '{"xl":false}'
-syn block call -s syntax-test -b VIEW_ID bench '{"xl":true}'
-```
-
 [Upstream Lite XL tokenizer](https://github.com/lite-xl/lite-xl/blob/df8fffd9c29fbd2f5c9a0a927ec7ec64814e619b/data/core/tokenizer.lua)
-(MIT, notice beside the copy in `experiments/lite/vendor/xlcore/`). Rex
+(MIT, notice beside the copy in `rex_reviewer/vendor/xlcore/`). Rex
 rejected the upstream `::continue::` label. The only control-flow patch
 replaces the forward goto past an empty match with an if/elseif. The
-[probe](experiments/lite/xl.lua) provides module stubs, a monotonic clock,
+probe provides module stubs, a monotonic clock,
 a 60 fps budget and byte-indexed aliases for XL string methods. These shims
 change globals in this isolated plugin only; do not install them in a shared
 runtime. Production should isolate these dependencies, bound work, handle
@@ -310,9 +241,9 @@ bad patterns without crashing, and reject unsupported regex grammars.
 
 ## K. Worktree-scoped delivery (Slice 3)
 
-Repeat C's receiver setup with the `dev.lua` server and `-c "$PWD/experiments"`
-for both splits. Only this config opts into `review-probe`, matched by the
-absolute `receiver.py` script path. Add two comments, open `p`, then `s`.
+We ran two copies of `test/receiver.py` in a subdirectory of the
+worktree. Only `dev.lua` opts into `review-probe`, matched by the
+absolute script path. We added two comments and opened the agent picker.
 The ordinary shell was absent and both nested-directory receivers appeared.
 Switching Alpha to blocked with `b` after opening the picker kept both drafts
 and wrote nothing. Choosing Beta sent one numbered batch and no extra key.
