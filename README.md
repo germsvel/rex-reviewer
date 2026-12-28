@@ -10,6 +10,10 @@ The reviewer follows edits as you work. Switch from a patch to the full file,
 ask an agent to show you a line, then jump back to where you were. You can
 also review without an agent and copy your comments to the clipboard.
 
+## Demo
+
+https://github.com/user-attachments/assets/f19c7071-4f2c-4764-93a5-405af3cf0506
+
 ## Install
 
 You need Git and a version of Rex that supports Lua block plugins. Tested on
