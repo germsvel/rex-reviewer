@@ -20,22 +20,19 @@ You need Git and a version of Rex that supports Lua block plugins. Tested on
 macOS with Rex Server and CLI `1.1.0-preview.4` (API 69). The plugin runs in
 Rex’s Lua runtime and includes its own syntax highlighter.
 
-1. Clone outside your dotfiles and link the `rex_reviewer` module beside
-   Rex’s `init.lua`. If you use a custom config, set `rex_dir` to the
-   directory containing the file reported by `rex config check`.
+1. Install with Homebrew on the machine running Rex Server:
 
    ```sh
-   rex_dir="${XDG_CONFIG_HOME:-$HOME/.config}/rex"
-   reviewer="${XDG_DATA_HOME:-$HOME/.local/share}/rex/plugins/rex-reviewer"
-   git clone https://github.com/germsvel/rex-reviewer.git "$reviewer"
-   mkdir -p "$rex_dir" && ln -s "$reviewer/rex_reviewer" "$rex_dir/"
+   brew install germsvel/tap/rex-reviewer
+   rex-reviewer install
    ```
 
-   Already have a checkout? Set `reviewer` to its absolute path and skip the
-   clone. Recreate the symlink on each machine instead of committing it to
-   your dotfiles.
+   The second command links the plugin beside Rex’s `init.lua` and prints
+   its path. It won’t edit your config or replace an existing installation.
+   Prefer a Git checkout or use a custom config path?
+   [Install from source](docs/guide.md#install-from-source) instead.
 
-2. Add this to `$rex_dir/init.lua`, keeping your existing settings:
+2. Add this to the `init.lua` shown above, keeping your existing settings:
 
    ```lua
    require("rex_reviewer").setup {
@@ -52,7 +49,8 @@ Rex’s Lua runtime and includes its own syntax highlighter.
 
 ## Your first review
 
-From a Rex terminal in a Git worktree, run:
+In a Rex terminal inside a Git worktree, press **Ctrl+Shift+R** with the
+example binding, or run:
 
 ```sh
 rex do open_review

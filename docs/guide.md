@@ -22,10 +22,32 @@ and `rex keymap` from a local terminal targeting the Mac's bundled server,
 not the remote session. Check for `open_review` and the binding to
 `review_changes`. Check the app's shortcut settings for overrides too.
 
+## Install from source
+
+Instead of Homebrew, you can clone outside your dotfiles and link the
+`rex_reviewer` module beside Rex’s `init.lua`. For a custom config, set
+`rex_dir` to the directory containing the file reported by `rex config check`.
+
+```sh
+rex_dir="${XDG_CONFIG_HOME:-$HOME/.config}/rex"
+reviewer="${XDG_DATA_HOME:-$HOME/.local/share}/rex/plugins/rex-reviewer"
+git clone https://github.com/germsvel/rex-reviewer.git "$reviewer"
+mkdir -p "$rex_dir" && ln -s "$reviewer/rex_reviewer" "$rex_dir/"
+```
+
+Already have a checkout? Set `reviewer` to its absolute path and skip the
+clone. Recreate the symlink on each machine rather than committing it to
+your dotfiles. Continue with step 2 of [installation](../README.md#install)
+using `$rex_dir/init.lua`.
+
 ## Update or uninstall
 
-To update, run `git -C "$reviewer" pull --ff-only` using the checkout path
-from [installation](../README.md#install), then `rex config reload`.
+To update, use the command for your installation:
+
+- **Homebrew:** `brew upgrade germsvel/tap/rex-reviewer`
+- **Source:** `git -C "$reviewer" pull --ff-only` with `reviewer` set to your checkout path.
+
+Then run `rex config check && rex config reload`.
 
 If the reviewer still behaves like the old version, check `rex server status --json`
 for `update_pending: true` on `dev.rexreviewer`. Hiding or closing the reviewer
@@ -36,9 +58,13 @@ plugin from a Rex terminal on the server running the reviewer:
 rex do -e 'return rex.plugin.restart("dev.rexreviewer")'
 ```
 
-To uninstall, close reviewers with `Shift+Q`, remove the setup call, reload,
-then remove only the `$rex_dir/rex_reviewer` symlink. The checkout and your
-Rex configuration are separate.
+To uninstall, close reviewers with `Shift+Q`, remove the setup call from
+`init.lua`, then run `rex config check && rex config reload`.
+
+- **Homebrew:** Run `rex-reviewer uninstall` to remove the link **before**
+  running `brew uninstall germsvel/tap/rex-reviewer`.
+- **Source:** Remove only the `$rex_dir/rex_reviewer` symlink. Your checkout
+  and Rex configuration are separate.
 
 ## Keys
 
